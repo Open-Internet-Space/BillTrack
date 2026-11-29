@@ -10,6 +10,14 @@ Every bill. Every payment. In view.
 
 An [Open Internet](https://www.anopeninternet.eu.org/) Project, developed independently as a personal project for billing and estate management.
 
+## Screenshot demo
+
+Preview the Dashboard, Bills register and Compliance workspace using fictional allotments and transactions.
+
+[![BillTrack dashboard showing collection totals, upcoming allotment expiries and outstanding bills](docs/images/demo/dashboard.png)](docs/DEMO.md)
+
+[View all demo screenshots](docs/DEMO.md)
+
 ## Releases
 
 - **Current stable release** — [BillTrack v2.1.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0). It includes Django 5.2 LTS, configurable estate and billing rules, batch linking of historical bills, and selective transfer packages.
