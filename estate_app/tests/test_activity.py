@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from estate_app.models import Bill, Payment, Tenant
 
 
-@override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+@override_settings(STORAGES={'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}})
 class ActivityTests(TestCase):
     def test_bulk_cascade_snapshots_and_deleted_actor(self):
         from estate_app.models import ActivityEntry

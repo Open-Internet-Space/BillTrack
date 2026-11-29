@@ -259,6 +259,9 @@ class EstateApiTests(TestCase):
         tenant = Tenant.objects.get(pk=entry.data['id'])
         self.assertEqual(tenant.contract_draft, {'fields': {}, 'unavailable': sorted(missing)})
         self.assertFalse(tenant.allotments.exists())
+        self.assertIs(entry.data['has_term_history'], False)
+        listed = self.api.get('/api/tenants/', {'search': tenant.name}).data['results']
+        self.assertIs(listed[0]['has_term_history'], False)
         response = self.api.get('/api/estate/attention/', {'kind': 'ending'})
         self.assertFalse(any(item['tenant'] == tenant.pk for item in response.data['results']))
         url = f'/api/tenants/{tenant.pk}/'
@@ -275,6 +278,9 @@ class EstateApiTests(TestCase):
         tenant.refresh_from_db()
         self.assertEqual(tenant.contract_draft, {})
         self.assertEqual(tenant.allotments.get().award_reference, 'Award on file')
+        self.assertIs(completed.data['has_term_history'], True)
+        listed = self.api.get('/api/tenants/', {'search': tenant.name}).data['results']
+        self.assertIs(listed[0]['has_term_history'], True)
 
     def test_api_validates_overlap_and_preserves_change_reasons(self):
         term = self.create_term()

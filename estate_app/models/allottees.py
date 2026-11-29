@@ -70,10 +70,14 @@ class Tenant(models.Model):
     @classmethod
     def with_last_billed_month(cls, queryset=None):
         from .billing import Bill
+        from .estate import Allotment
 
         latest = Bill.objects.filter(tenant_id=models.OuterRef('pk')).order_by('-year', '-month')
-        return (queryset if queryset is not None else cls.objects.all()).annotate(_last_billed_period=models.Subquery(
-            latest.annotate(period=models.F('year') * 100 + models.F('month')).values('period')[:1]))
+        return (queryset if queryset is not None else cls.objects.all()).annotate(
+            _last_billed_period=models.Subquery(
+                latest.annotate(period=models.F('year') * 100 + models.F('month')).values('period')[:1]),
+            _has_term_history=models.Exists(Allotment.objects.filter(tenant_id=models.OuterRef('pk'))),
+        )
 
     @property
     def last_billed_month(self):

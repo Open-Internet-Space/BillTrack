@@ -19,12 +19,16 @@ class UserSerializer(serializers.ModelSerializer):
     premises_enabled = serializers.SerializerMethodField()
     allotment_details_enabled = serializers.SerializerMethodField()
     bill_email_copy_enabled = serializers.SerializerMethodField()
+    estate_rules = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ['id', 'username', 'first_name', 'last_name', 'email', 'role', 'is_superuser', 'premises_enabled',
-                  'allotment_details_enabled', 'bill_email_copy_enabled']
+                  'allotment_details_enabled', 'bill_email_copy_enabled', 'estate_rules']
         read_only_fields = ['is_superuser']
+
+    def get_estate_rules(self, obj):
+        return SystemSettings.estate_rule_values()
 
     def get_premises_enabled(self, obj):
         return SystemSettings.premises_are_enabled()
@@ -45,6 +49,7 @@ class UserSerializer(serializers.ModelSerializer):
 # ── Tenant ────────────────────────────────────────────────────────────────────
 class TenantSerializer(serializers.ModelSerializer):
     last_billed_month = serializers.ReadOnlyField()
+    has_term_history = serializers.SerializerMethodField()
     display_name = serializers.ReadOnlyField()
     custom_penalty_rate = serializers.DecimalField(max_digits=5, decimal_places=2, required=False, allow_null=True)
     custom_penalty_lumpsum = serializers.DecimalField(max_digits=10, decimal_places=2, required=False, allow_null=True)
@@ -65,8 +70,13 @@ class TenantSerializer(serializers.ModelSerializer):
                   'address', 'address_not_provided', 'active',
                   'due_days', 'penalty_type', 'custom_penalty_rate', 'custom_penalty_lumpsum',
                   'custom_penalty_frequency',
-                  'created_at', 'updated_at', 'last_billed_month', 'contract_draft']
+                  'created_at', 'updated_at', 'last_billed_month', 'contract_draft', 'has_term_history']
         read_only_fields = ['id', 'uuid', 'created_at', 'updated_at', 'contract_draft']
+
+    def get_has_term_history(self, obj):
+        if hasattr(obj, '_has_term_history'):
+            return obj._has_term_history
+        return obj.allotments.exists()
 
     def validate(self, attrs):
         for field in ['custom_penalty_rate', 'custom_penalty_lumpsum']:
@@ -181,10 +191,10 @@ class BillSerializer(serializers.ModelSerializer):
             'rent_revision_reference', 'rent_override_reason', 'rate_exception_reference',
             'month', 'month_name', 'year',
             'rent', 'electric', 'electric_reading', 'water', 'gst_treatment',
-            'full_month_rent', 'holiday_start_date', 'holiday_end_date', 'holiday_closed_days', 'holiday_waiver',
+            'full_month_rent', 'billing_start_snapshot', 'holiday_start_date', 'holiday_end_date', 'holiday_closed_days', 'holiday_waiver',
             'gst_on_rent', 'cgst_on_rent', 'sgst_on_rent', 'igst_on_rent', 'rent_with_gst',
             'total_amount', 'dispatch_ref_no', 'issue_date', 'due_date', 'status', 'receipt_status',
-            'deadline_established', 'is_draft', 'payment_days_overdue',
+            'deadline_established', 'is_draft', 'payment_days_overdue', 'payment_window_days',
             'amount_paid', 'penalty_paid', 'balance_due', 'previous_balance', 'previous_penalty',
             'penalty', 'total_payable', 'days_overdue', 'penalty_start_date', 'penalty_calculation',
             'notes', 'created_by', 'created_by_name', 'created_at', 'updated_at',
@@ -249,6 +259,9 @@ class BillSerializer(serializers.ModelSerializer):
         if candidate.billing_policy == 'notices_368_369' and (finalizing or period_changed) and not candidate.rent_override_reason.strip():
             candidate.full_month_rent = None
         try:
+            if instance is None:
+                candidate.capture_billing_start(term)
+                attrs['billing_start_snapshot'] = candidate.billing_start_snapshot
             candidate.prepare_notice_rent(refresh=instance is None or finalizing or period_changed)
         except ModelValidationError as exc:
             raise serializers.ValidationError(exc.message_dict if hasattr(exc, 'message_dict') else exc.messages)
@@ -262,12 +275,13 @@ class BillSerializer(serializers.ModelSerializer):
         end = attrs.get('holiday_end_date', instance.holiday_end_date if instance else None)
         year, month = attrs.get('year', instance.year if instance else None), attrs.get('month', instance.month if instance else None)
         if base is not None:
-            from .estate.billing import holiday_rent
             try:
-                result = holiday_rent(base, year, month, start, end)
+                result = candidate.rent_calculation(basis=base)
             except ModelValidationError as exc:
                 raise serializers.ValidationError(exc.message_dict if hasattr(exc, 'message_dict') else exc.messages)
-            if start and not result['closed_days'] and not self.context.get('allow_nonoverlap_holiday'):
+            first = datetime.date(year, month, 1)
+            last = first.replace(day=calendar.monthrange(year, month)[1])
+            if start and (end < first or start > last) and not self.context.get('allow_nonoverlap_holiday'):
                 raise serializers.ValidationError({'holiday_start_date': 'This closure does not overlap the selected billing period.'})
             attrs['rent'] = result['applicable_rent']
         elif start or end:

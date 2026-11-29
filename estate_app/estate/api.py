@@ -14,12 +14,25 @@ from django.utils import timezone
 
 from ..activity.api import AuditedViewSetMixin
 from ..activity.context import operation
-from ..models import Allotment, AllotmentRequirement, RentRevision, Shop, SystemSettings
+from ..models import Allotment, AllotmentRequirement, RentRevision, SecurityMovement, Shop, SystemSettings
 from .security import SECURITY_FIELDS
 from .renewal_link import link_existing_extension
 
 
+class DepositVoucherSerializer(serializers.Serializer):
+    reference = serializers.CharField(max_length=250)
+    effective_date = serializers.DateField()
+    transaction_id = serializers.CharField(max_length=250, required=False, allow_blank=True)
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))])
+
+
 class AllotmentSerializer(serializers.ModelSerializer):
+    deposit_voucher = DepositVoucherSerializer(required=False, write_only=True)
+    notice_payment_days = serializers.SerializerMethodField()
+    notice_extension_fee = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    offer_deposit_due_on = serializers.DateField(read_only=True)
+    billing_commences_on = serializers.DateField(read_only=True)
     total_due = serializers.SerializerMethodField()
 
     register_label = serializers.CharField(read_only=True)
@@ -40,6 +53,9 @@ class AllotmentSerializer(serializers.ModelSerializer):
         validators=[MinValueValidator(Decimal('0.0001'))], required=False, write_only=True)
     accepted_rate_as_of = serializers.DateField(required=False, write_only=True)
 
+    def get_notice_payment_days(self, obj):
+        return obj.estate_rule('notice_payment_days')
+
     def get_accepted_rate(self, obj):
         initial = obj.original_award.rent_revisions.order_by('effective_date').first()
         return {'amount': f'{initial.rate:.4f}', 'effective_date': initial.effective_date.isoformat(),
@@ -59,6 +75,15 @@ class AllotmentSerializer(serializers.ModelSerializer):
         renewal = attrs.get('renewal_of', instance.renewal_of if instance else None)
         if renewal and instance is None:
             attrs.setdefault('rent_basis', renewal.rent_basis)
+        voucher = attrs.get('deposit_voucher')
+        if voucher:
+            if renewal or instance is not None:
+                raise serializers.ValidationError({'deposit_voucher': 'Record later receipts in the original award’s security ledger.'})
+            received = voucher['effective_date']
+            order = attrs.get('letter_issued_on')
+            communicated = attrs.get('offer_communicated_on') or attrs.get('offer_issued_on')
+            if (order and received > order) or (communicated and received < communicated):
+                raise serializers.ValidationError({'deposit_voucher': 'The pre-order voucher date must fall between offer communication and the final order.'})
         amount = attrs.get('accepted_rate_amount')
         if amount is not None:
             if renewal or (instance and instance.rent_revisions.exists()):
@@ -76,7 +101,13 @@ class AllotmentSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         amount = validated_data.pop('accepted_rate_amount', None)
         as_of = validated_data.pop('accepted_rate_as_of', None)
-        return self.save_initial_charge(super().create(validated_data), amount, as_of)
+        voucher = validated_data.pop('deposit_voucher', None)
+        term = self.save_initial_charge(super().create(validated_data), amount, as_of)
+        if voucher:
+            SecurityMovement.objects.create(original_award=term, kind='received',
+                recorded_by=self.context['request'].user, reason='Money receipt voucher recorded with the final allotment order.',
+                **voucher)
+        return term
 
     def update(self, instance, validated_data):
         amount = validated_data.pop('accepted_rate_amount', None)
@@ -212,7 +243,7 @@ class RentRevisionViewSet(EstateViewSet):
         if latest is None:
             raise serializers.ValidationError('The preview date precedes the recorded accepted rate.')
         from .billing import annual_revisions
-        revisions = annual_revisions(latest.rate, latest.effective_date, through, flat=selected.original_award.rent_basis=='flat')
+        revisions = annual_revisions(latest.rate, latest.effective_date, through, flat=selected.original_award.rent_basis=='flat', **selected.original_award.notice_rent_rule)
         return Response({'original_award': selected.original_award_id, 'as_of': latest.effective_date.isoformat(),
             'revisions': [{'effective_date': item['effective_date'].isoformat(), 'rate': f"{item['rate']:.4f}"}
                           for item in revisions]})
@@ -225,7 +256,7 @@ class EstateAttentionView(ListAPIView):
     def get(self, request, *args, **kwargs):
         today = timezone.localdate()
         handover_enabled = SystemSettings.feature_enabled('allotment_details_enabled')
-        cutoff = today + dt.timedelta(days=90)
+        cutoff = today + dt.timedelta(days=SystemSettings.feature_enabled('expiry_alert_days'))
         rows = []
         for term in allotment_queryset():
             base = {'allotment': term.pk, 'register_label': term.register_label,
@@ -243,7 +274,7 @@ class EstateAttentionView(ListAPIView):
                     if schedule['missing_revision_dates']:
                         rows.append({**base, 'kind': 'revision_due',
                             'due_date': schedule['missing_revision_dates'][0].isoformat(),
-                            'rate_issue': 'An April rent revision requires approval.'})
+                            'rate_issue': 'A scheduled rent revision requires approval.'})
             successor = getattr(term, 'renewal', None)
             approved_successor = bool(successor and successor.approval_reference)
             if today <= term.effective_end <= cutoff:

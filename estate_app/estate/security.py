@@ -12,14 +12,16 @@ SECURITY_FIELDS = ('security_initial_rent', 'security_required_amount', 'securit
     'security_last_operation_id')
 
 
-def required_security(initial_monthly_rent):
+def required_security(initial_monthly_rent, term=None):
     try:
         rent = Decimal(initial_monthly_rent)
     except (InvalidOperation, TypeError, ValueError):
         raise ValidationError('Record a positive reviewed initial monthly rent.')
     if not rent.is_finite() or rent <= 0:
         raise ValidationError('Record a positive reviewed initial monthly rent.')
-    return (rent * 3 / 100).to_integral_value(rounding=ROUND_CEILING) * 100
+    months = term.estate_rule('security_rent_months') if term else 3
+    increment = term.estate_rule('security_rounding_rupees') if term else 100
+    return (rent * months / increment).to_integral_value(rounding=ROUND_CEILING) * increment
 
 
 def validate_security_timing(term):
@@ -48,8 +50,9 @@ def validate_security_requirement(term, previous):
         raise ValidationError('Record security requirements only on the original award, including renewals in its chain.')
     if term.security_required_amount is None or term.security_initial_rent is None:
         raise ValidationError('Record both the initial monthly rent and approved required deposit.')
-    if term.security_required_amount < required_security(term.security_initial_rent):
-        raise ValidationError('The required deposit cannot be less than the reviewed three-month basis rounded up to a hundred.')
+    minimum = required_security(term.security_initial_rent, term)
+    if term.security_required_amount < minimum:
+        raise ValidationError(f'The required deposit cannot be less than the reviewed basis of ₹{minimum:.2f}.')
     if not term.security_requirement_reference.strip() or not term.security_requirement_reason.strip():
         raise ValidationError('Record the authority and reason for this security requirement.')
     if term.security_timing == 'before':
@@ -58,9 +61,10 @@ def validate_security_requirement(term, previous):
         if term.security_due_date != previous.security_due_date:
             raise ValidationError('Keep the original security deadline; record an approved extension separately.')
     else:
-        original_due = term.letter_issued_on + dt.timedelta(days=7)
+        days = term.estate_rule('post_order_deposit_days')
+        original_due = term.letter_issued_on + dt.timedelta(days=days)
         if term.security_due_date and term.security_due_date != original_due:
-            raise ValidationError('The original security deadline is seven days after the letter date.')
+            raise ValidationError(f'The original security deadline is {days} calendar days after the letter date.')
         term.security_due_date = original_due
     validate_security_timing(term)
     if bool(term.security_extended_due_date) != bool(term.security_extension_reference.strip()):

@@ -31,7 +31,7 @@ test('renewal waits for its fee and assessment requires explicit tax evidence', 
 test('charge receipt records actual evidence without a settlement source selector',async()=>{
   global.IS_REACT_ACT_ENVIRONMENT=true;
   const container=document.createElement('div');document.body.appendChild(container);
-  const root=createRoot(container);const save=jest.fn();
+  const root=createRoot(container);const save=vi.fn();
   try {
     await act(async()=>root.render(<ChargePaymentForm charge={{id:3,shop_code:'A101',balance_due:'1000',assessed_on:'2026-01-01'}} onSave={save} onClose={()=>{}} />));
     expect(container.querySelector('#charge-payment-amount').value).toBe('');
@@ -47,11 +47,11 @@ test('the extension fee prints its existing charge without saving a bill', async
     due_date: '2026-12-31', balance_due: '1000', gross_amount: '1000', tax_amount: '0', waiver_amount: '0', amount_paid: '0', payments: [] };
   const { container, close } = await signedInApp((url, options) => url.includes('/estate-charges/?')
     ? reply([fee, { ...fee, id: 3, kind: 'incident_fine' }]) : fixture(url, options));
-  const popup = { location: { replace: jest.fn() }, addEventListener: jest.fn(), close: jest.fn() };
-  const open = jest.spyOn(window, 'open').mockReturnValue(popup);
-  const document = jest.spyOn(API, 'document').mockResolvedValue(new Blob(['<h1>Extension fee demand</h1>']));
+  const popup = { location: { replace: vi.fn() }, addEventListener: vi.fn(), close: vi.fn() };
+  const open = vi.spyOn(window, 'open').mockReturnValue(popup);
+  const document = vi.spyOn(API, 'document').mockResolvedValue(new Blob(['<h1>Extension fee demand</h1>']));
   const oldCreate = URL.createObjectURL;
-  URL.createObjectURL = jest.fn(() => 'blob:extension-fee-demand');
+  URL.createObjectURL = vi.fn(() => 'blob:extension-fee-demand');
   try {
     await act(async () => button(container, 'Allotments').click());
     await act(async () => button(container, 'View term history').click());
@@ -69,7 +69,7 @@ test('only a deletable charge offers a reviewed delete action', async () => {
     due_date: '2026-12-31', balance_due: '1000', gross_amount: '1000', tax_amount: '0', waiver_amount: '0', amount_paid: '0', payments: [] };
   const { container, close } = await signedInApp((url, options) => url.includes('/estate-charges/?')
     ? reply([{ ...charge, can_delete: true }, { ...charge, id: 3, can_delete: false }]) : fixture(url, options));
-  const remove = jest.spyOn(API, 'delete').mockResolvedValue(null);
+  const remove = vi.spyOn(API, 'delete').mockResolvedValue(null);
   try {
     await act(async () => button(container, 'Allotments').click());
     await act(async () => button(container, 'View term history').click());
@@ -83,8 +83,8 @@ test('only a deletable charge offers a reviewed delete action', async () => {
 
 test('financial decision requires a preview and invalidates it after input changes',async()=>{
   global.IS_REACT_ACT_ENVIRONMENT=true;
-  const post=jest.spyOn(API,'post').mockResolvedValue({before:{gross_amount:'1000',waiver_amount:'0',balance_due:'600'},after:{gross_amount:'1000',waiver_amount:'200',balance_due:'400'},confirmation:'signed-review'});
-  const container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container);const save=jest.fn();
+  const post=vi.spyOn(API,'post').mockResolvedValue({before:{gross_amount:'1000',waiver_amount:'0',balance_due:'600'},after:{gross_amount:'1000',waiver_amount:'200',balance_due:'400'},confirmation:'signed-review'});
+  const container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container);const save=vi.fn();
   try {
     await act(async()=>root.render(<ChargeDecisionForm charge={{id:3,waiver_amount:'0'}} action="waiver" onSave={save} onClose={()=>{}} />));
     expect(button(container,'Confirm reviewed decision')).toBeUndefined();

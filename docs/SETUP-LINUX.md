@@ -4,7 +4,7 @@ These instructions create a **new installation with an empty database**. They do
 
 ## 1. Prepare the computer and folder
 
-You need Python 3.11 or later, Node.js 20 or later with npm, and the Pango/font libraries WeasyPrint needs to create PDFs. Package names depend on your Linux distribution; ask your administrator to install them if needed.
+You need Python 3.11 or later, Node.js 22.22.2+, 24.15+, or 26+ with npm, and the Pango/font libraries WeasyPrint needs to create PDFs. Package names depend on your Linux distribution; ask your administrator to install them if needed.
 
 Download and extract the private repository into a new folder, or clone it. Open a terminal in the folder containing `manage.py`. Use a separate folder, database, uploads and settings for testing; do not use office files.
 

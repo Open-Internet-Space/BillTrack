@@ -12,7 +12,7 @@ from ..models import Bill, SystemSettings, Tenant
 
 
 class ProductionSettingsTests(TestCase):
-    @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+    @override_settings(STORAGES={'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}})
     def test_shared_cursor_styles_reach_admin_and_recovery(self):
         for url in ('/admin/login/', '/admin/password-reset/totp/'):
             with self.subTest(url=url):
@@ -110,7 +110,7 @@ class InvoiceAccessTests(TestCase):
 
 
 class CommunicationSwitchTests(TestCase):
-    @override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+    @override_settings(STORAGES={'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}})
     def test_signup_and_email_switches_are_independent(self):
         from django.core.exceptions import ValidationError
         from ..reminders.service import send_reminders, send_test

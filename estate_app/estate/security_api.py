@@ -68,6 +68,9 @@ def security_summary(root):
         'required_amount':f'{root.security_required_amount:.2f}' if root.security_required_amount is not None else None,
         'timing':root.security_timing, 'offer_date':root.security_offer_date.isoformat() if root.security_offer_date else None,
         'allotment_order_date':root.letter_issued_on.isoformat(),
+        'post_order_deposit_days':root.estate_rule('post_order_deposit_days'),
+        'security_rent_months':root.estate_rule('security_rent_months'),
+        'security_rounding_rupees':root.estate_rule('security_rounding_rupees'),
         'due_date':root.security_due_date.isoformat() if root.security_due_date else None,
         'extended_due_date':root.security_extended_due_date.isoformat() if root.security_extended_due_date else None,
         'extension_reference':root.security_extension_reference,
@@ -176,7 +179,7 @@ def prepare_security_decision(root,data,actor,operation_id):
                 raise ValidationError('Offer dates and offer deadlines apply only to pre-order deposits.')
             root.security_offer_date = None
         root.security_initial_rent = data['initial_monthly_rent']
-        root.security_required_amount = data.get('required_amount',required_security(data['initial_monthly_rent']))
+        root.security_required_amount = data.get('required_amount',required_security(data['initial_monthly_rent'], root))
         root.security_requirement_reference,root.security_requirement_reason = data['reference'],data['reason']
         root.security_extended_due_date = data.get('extended_due_date')
         root.security_extension_reference = data.get('extension_reference','')

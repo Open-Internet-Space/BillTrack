@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { allotteeLabel, formatCurrency } from '../../shared/format';
+import { allotteeLabel, formatCurrency, formatDate } from '../../shared/format';
 import API from '../../api';
 import { calculateFullMonthRent } from '../bills/RentEntryFields';
 import { ModalOverlay } from '../../shared/ModalOverlay';
@@ -132,6 +132,32 @@ function DateExceptionDialog({ messages, reference, reason, onClose, onConfirm }
   </ModalOverlay>;
 }
 
+function addCalendarDays(value, days) {
+  if (!value) return null;
+  const date = new Date(value + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + days);
+  return date;
+}
+
+function billingStart(form, rules) {
+  if (form.construction_basis === 'allottee') return form.retail_commenced_on;
+  if (form.construction_basis !== 'institute') return null;
+  const cutoff = rules.institute_billing_cutoff_day ?? 15;
+  const date = addCalendarDays(form.letter_issued_on, rules.institute_wait_days ?? 15);
+  if (!date) return null;
+  if (date.getUTCDate() <= cutoff) date.setUTCDate(cutoff + 1);
+  else {
+    date.setUTCDate(1);
+    date.setUTCMonth(date.getUTCMonth() + 1);
+  }
+  return date.toISOString().slice(0, 10);
+}
+
+const documentDefaults = {
+  tender_reference: '', tender_selection: '', tender_finalised_on: '', offer_reference: '',
+  offer_issued_on: '', offer_communicated_on: '', construction_basis: '', retail_commenced_on: '',
+};
+
 const essentialFields = ['award_reference', 'letter_issued_on', 'start_date', 'end_date', 'rent_basis',
   'accepted_rate_amount', 'approved_rate_reference'];
 const areaFields = ['actual_area', 'measurement_reference'];
@@ -141,14 +167,14 @@ const additionalFields = [
   'handover_date', 'handover_reference', 'vacation_deadline', 'vacation_reference',
 ];
 
-export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], premisesEnabled, additionalDetails, onSave, onClose, onEdit, register, contractEnabled = true }) {
+export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], premisesEnabled, additionalDetails, estateRules, onSave, onClose, onEdit, register, contractEnabled = true }) {
   const availableTenants = tenants.filter(t => t.active || t.id === term?.tenant || t.id === renewalOf?.tenant);
   const [form, setForm] = useState(() => ({ ...initialValues({ tenant: tenant ?? (availableTenants.length === 1 ? availableTenants[0].id : ''), source_notice: '', award_reference: '',
     letter_issued_on: '', start_date: '', end_date: '', rent_basis: 'area', actual_area: '', measurement_reference: '', approved_rate_reference: '',
     exception_reference: '', exception_reason: '', notes: '', termination_date: '', termination_reference: '', renewal_of: null,
-    performance_reference: '', approval_reference: '', carry_forward_deposit: false, possession_date: '', possession_reference: '',
+    ...documentDefaults, performance_reference: '', approval_reference: '', carry_forward_deposit: false, possession_date: '', possession_reference: '',
     handover_date: '', handover_reference: '', vacation_deadline: '', vacation_reference: '', change_reason: '' }, term || renewalOf || draft?.fields),
-    ...(renewalOf ? { ...renewalDates(renewalOf), renewal_of: renewalOf.id, award_reference: '', letter_issued_on: '',
+    ...(renewalOf ? { ...documentDefaults, ...renewalDates(renewalOf), renewal_of: renewalOf.id, award_reference: '', letter_issued_on: '',
       performance_reference: '', approval_reference: '', carry_forward_deposit: false, possession_date: '', possession_reference: '',
       handover_date: '', handover_reference: '', termination_date: '', termination_reference: '',
       vacation_deadline: '', vacation_reference: '', exception_reference: '', exception_reason: '' } : {}) }));
@@ -158,7 +184,12 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
   const [amount, setAmount] = useState(draft?.fields?.accepted_rate_amount ?? '');
   const [asOf, setAsOf] = useState(draft?.fields?.accepted_rate_as_of ?? '');
   const [unavailable, setUnavailable] = useState(draft?.unavailable ?? []);
+  const [voucher, setVoucher] = useState(draft?.fields?.deposit_voucher || {});
+  const setVoucherField = key => value => setVoucher(previous => ({ ...previous, [key]: value }));
   const canDraft = Boolean(register && !term);
+  const rules = (term ? term.estate_rule_snapshot : estateRules) || {};
+  const offerDeadline = addCalendarDays(form.offer_communicated_on || form.offer_issued_on, rules.offer_deposit_days ?? 7);
+  const firstBilling = billingStart(form, rules);
   const savedRate = (term || renewalOf)?.accepted_rate;
   const flat = form.rent_basis === 'flat' && !unavailable.includes('rent_basis');
   const showArea = !flat && !unavailable.includes('rent_basis');
@@ -195,12 +226,8 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
   const amountLabel = unavailable.includes('rent_basis') ? 'Agreed charge amount'
     : flat ? 'Flat monthly charge (₹)' : 'Accepted monthly rate (₹ per sq ft)';
   const submit = payload => onSave(register && term ? { ...payload, id: term.id } : payload);
-  return <><form aria-label={register ? "Allotment register form" : "Allotment form"} className="estate-form"
-    onChangeCapture={onEdit}
-    onInvalidCapture={event => { const details = event.target.closest('details'); if (details) details.open = true; }}
-    onSubmit={event => {
-    event.preventDefault();
-    if (!event.currentTarget.reportValidity()) return;
+  const saveContract = (saveProgress, formElement) => {
+    if (!saveProgress && !formElement.reportValidity()) return;
     if (!contractEnabled || (register && term && !contractDirty)) {
       onSave();
       return;
@@ -208,6 +235,15 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
     const payload = { ...form, actual_area: flat ? null : form.actual_area };
     if (flat) payload.measurement_reference = '';
     if (canDraft && missing.length) payload.unavailable = missing;
+    if (saveProgress) payload.in_progress = true;
+    if (form.renewal_of) {
+      Object.keys(documentDefaults).forEach(key => delete payload[key]);
+    } else {
+      for (const key of ['tender_finalised_on', 'offer_issued_on', 'offer_communicated_on', 'retail_commenced_on']) {
+        payload[key] = payload[key] || null;
+      }
+      if (!term && Object.values(voucher).some(Boolean)) payload.deposit_voucher = voucher;
+    }
     if (unavailable.includes('rent_basis')) {
       delete payload.actual_area;
       delete payload.measurement_reference;
@@ -225,6 +261,10 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
         if (!draft?.fields || !(key in draft.fields)) delete payload[key];
       }
     }
+    if (saveProgress) {
+      submit(payload);
+      return;
+    }
     const messages = missing.length ? [] : dateExceptions(form);
     if (messages.length) {
       const dates = exceptionDates(form);
@@ -237,7 +277,15 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
       }
     }
     submit(payload);
-  }}>
+
+  };
+  return <><form aria-label={register ? "Allotment register form" : "Allotment form"} className="estate-form"
+    onChangeCapture={onEdit}
+    onInvalidCapture={event => { const details = event.target.closest('details'); if (details) details.open = true; }}
+    onSubmit={event => {
+      event.preventDefault();
+      saveContract(false, event.currentTarget);
+    }}>
     {register || <h2 id="modal-title">{term ? 'Edit allotment / handover' : renewalOf ? 'Record approved renewal' : 'Record allotment'}</h2>}
     {contractEnabled && <div className="estate-form" onChangeCapture={() => setContractDirty(true)}>
     {canDraft && <button type="button" className="btn-ghost"
@@ -256,14 +304,64 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
         {premises.error && <span role="alert">{premises.error}</span>}
       </label>}
       {additionalDetails && input('source_notice', 'Source notice (optional)')}
+      {!form.renewal_of && <>
+        <details className="estate-form-section estate-wide"><summary>1. Tender finalisation</summary>
+          <div className="estate-form-grid">
+            {input('tender_reference', 'Tender reference')}
+            {input('tender_finalised_on', 'Tender finalisation date', { type: 'date' })}
+            <label htmlFor="term-tender-selection">Selected bidder
+              <select id="term-tender-selection" className="inp" value={form.tender_selection}
+                onChange={event => set('tender_selection')(event.target.value)}>
+                <option value="">Choose H1 or L1</option><option value="H1">H1</option><option value="L1">L1</option>
+              </select>
+            </label>
+          </div>
+        </details>
+        <details className="estate-form-section estate-wide"><summary>2. Offer of allotment</summary>
+          <div className="estate-form-grid">
+            {input('offer_reference', 'Offer of allotment reference')}
+            {input('offer_issued_on', 'Offer letter date', { type: 'date' })}
+            {input('offer_communicated_on', 'Communication date (if different)', { type: 'date' })}
+            {offerDeadline && <p className="form-feedback">Security deposit due {formatDate(offerDeadline.toISOString().slice(0, 10))}</p>}
+          </div>
+        </details>
+        <details className="estate-form-section estate-wide"><summary>3. Security deposit receipt</summary>
+          {term ? <p>View or record the voucher under Security deposit in the term history.</p> :
+            <div className="estate-form-grid">
+              <Field id="term-mrv-reference" label="Money Receipt Voucher (MRV) number" maxLength={250}
+                value={voucher.reference} onChange={setVoucherField('reference')} />
+              <Field id="term-mrv-date" label="Voucher date" type="date"
+                value={voucher.effective_date} onChange={setVoucherField('effective_date')} />
+              <Field id="term-mrv-transaction" label="Transaction ID" maxLength={250}
+                value={voucher.transaction_id} onChange={setVoucherField('transaction_id')} />
+              <Field id="term-mrv-amount" label="Deposit received (₹)" type="number" min="0.01" step="0.01"
+                value={voucher.amount} onChange={setVoucherField('amount')} />
+            </div>}
+        </details>
+        <h3 className="estate-wide">4. Final allotment order</h3>
+      </>}
       <div className="estate-form-pair">
-        {input('letter_issued_on', 'Letter issued on', { type: 'date', required: true })}
-        {input('award_reference', 'Award / extension letter reference', { required: true })}
+        {input('letter_issued_on', form.renewal_of ? 'Extension order date' : 'Final allotment order date', { type: 'date', required: true })}
+        {input('award_reference', form.renewal_of ? 'Extension order reference' : 'Final allotment order reference', { required: true })}
       </div>
       <div className="estate-form-pair">
         {input('start_date', 'Term start date', { type: 'date', required: true })}
         {input('end_date', 'Term end date (inclusive)', { type: 'date', required: true, min: form.start_date || undefined })}
       </div>
+      {!form.renewal_of && <div className="estate-form-pair">
+        <label htmlFor="term-construction-basis">Shop constructed by
+          <select id="term-construction-basis" className="inp" value={form.construction_basis}
+            onChange={event => setForm(previous => ({ ...previous, construction_basis: event.target.value,
+              retail_commenced_on: event.target.value === 'allottee' ? previous.retail_commenced_on : '' }))}>
+            <option value="">Unrecorded / existing billing schedule</option>
+            <option value="institute">Institute</option><option value="allottee">Allottee</option>
+          </select>
+        </label>
+        {form.construction_basis === 'allottee' && input('retail_commenced_on', 'Actual retail opening date', { type: 'date' })}
+        {firstBilling && <p className="form-feedback">Billing starts {formatDate(firstBilling)}</p>}
+        {form.construction_basis === 'allottee' && !form.retail_commenced_on &&
+          <p className="form-feedback">Bills can be raised once the actual retail opening date is recorded.</p>}
+      </div>}
       <div className="estate-wide"><label htmlFor="term-rent-basis">Monthly charge basis
         <select id="term-rent-basis" className="inp" value={unavailable.includes('rent_basis') ? '' : form.rent_basis}
           disabled={Boolean(savedRate || form.renewal_of || unavailable.includes('rent_basis'))}
@@ -323,6 +421,7 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
     <label htmlFor="term-notes">Contract notes<textarea id="term-notes" className="inp" value={form.notes} onChange={e => set('notes')(e.target.value)} /></label>
     {term && !register && input('change_reason', 'Reason for this change', { required: true, maxLength: 2000 })}
     </div>}
+    {canDraft && contractEnabled && <button type="button" className="btn-ghost" onClick={() => saveContract(true)}>Save progress</button>}
     <FormActions onClose={onClose} label={register ? (tenant ? 'Save Allotment' : 'Add Allotment') : term ? 'Save allotment' : renewalOf ? 'Record renewal' : 'Record allotment'} />
   </form>
   {pendingException && <DateExceptionDialog messages={pendingException.messages} reference={form.exception_reference} reason={form.exception_reason}
@@ -397,7 +496,7 @@ export function RentRevisionForm({ originalAward, rate, previousRate, flat, noti
       {notice && <Field id="rate-exception" label="Authorized exception reference, if applicable" value={form.exception_reference} onChange={set('exception_reference')} maxLength={250} />}
       {rate && <Field id="rate-change-reason" label="Reason for this change" required value={form.change_reason} onChange={set('change_reason')} maxLength={2000} />}
     </div>
-    {notice && previousRate && !rate && <button type="button" className="btn-ghost" disabled={preview.busy} onClick={calculate}>{preview.busy ? 'Calculating…' : 'Preview 5% April increase'}</button>}
+    {notice && previousRate && !rate && <button type="button" className="btn-ghost" disabled={preview.busy} onClick={calculate}>{preview.busy ? 'Calculating…' : 'Preview annual rent revision'}</button>}
     {preview.error && <p role="alert">{preview.error}</p>}{preview.message && <p role="status">{preview.message}</p>}
     <FormActions onClose={onClose} label={rate ? 'Save rate evidence' : 'Save rent rate'} />
   </form>;

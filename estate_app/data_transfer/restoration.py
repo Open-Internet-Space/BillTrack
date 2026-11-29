@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.core.serializers.base import DeserializedObject
 from django.db import models,transaction
 from django.db.models import F
+from django.utils import timezone
 from ..models import (Allotment,AllotmentRequirement,Bill,EstateCharge,EstateChargePayment,
                       Payment,RentRevision,SecurityMovement,SystemSettings,Tenant)
 from .graph import validate_graph
@@ -28,17 +29,17 @@ def bind_graph(records):
                         raise ValidationError('An attributed user changed or was removed. Review the import again.')
 
 
-def plan_restore(objects,mode):
+def plan_restore(objects,mode,replace_models=MODELS):
     if mode not in ('merge','replace'):raise ValidationError('Choose Merge or Replace.')
     incoming=copy.deepcopy(objects)
-    records={model:{obj.pk:obj for obj in model.objects.order_by('pk')} if mode=='merge' else {} for model in MODELS}
+    records={model:{obj.pk:obj for obj in model.objects.order_by('pk')} if mode=='merge' or model not in replace_models else {} for model in MODELS}
     maps={model:{} for model in MODELS}
     additions=[];kept=0
     protected={Allotment:('shop_id','tenant_id','renewal_of_id'),
         AllotmentRequirement:('allotment_id',),RentRevision:('original_award_id','effective_date','rate'),
         EstateCharge:('allotment_id','kind'),Payment:('bill_id',),EstateChargePayment:('charge_id',),
         SecurityMovement:('original_award_id','kind','amount','effective_date','operation_id','applied_bill_id',
-                          'applied_charge_id','recorded_by_id','reference','reason')}
+                          'applied_charge_id','recorded_by_id','reference','transaction_id','reason')}
     for model in MODELS:
         rows=[item.object for item in incoming if type(item.object) is model]
         if model is Allotment:rows.sort(key=lambda obj:(len(obj._lineage()),obj.pk))
@@ -86,9 +87,9 @@ def plan_restore(objects,mode):
     return additions,{'added':len(additions),'kept':kept}
 
 
-def clear_business_records():
+def clear_business_records(replace_models=MODELS):
     # Reviewed whole-data replacement bypasses ordinary append-only deletion controls.
-    for model in reversed(MODELS):
+    for model in reversed(replace_models):
         if model is Allotment:
             terms=list(model.objects.all())
             terms.sort(key=lambda obj:len(obj._lineage()),reverse=True)
@@ -97,14 +98,14 @@ def clear_business_records():
 
 
 @transaction.atomic
-def restore_data(objects,logo,mode):
+def restore_data(objects,logo,mode,*,replace_models=MODELS):
     """Validate the retained+incoming graph before writing historical records raw."""
     Tenant.objects.update(active=F('active'))
-    additions,counts=plan_restore(objects,mode)
+    additions,counts=plan_restore(objects,mode,replace_models)
     saved_logo=None
     storage=SystemSettings._meta.get_field('letterhead_logo').storage
     try:
-        if mode=='replace':clear_business_records()
+        if mode=='replace':clear_business_records(replace_models)
         updated_bills=set()
         for obj in additions:
             if isinstance(obj,SystemSettings) and logo:
@@ -119,3 +120,24 @@ def restore_data(objects,logo,mode):
         if saved_logo:storage.delete(saved_logo)
         raise
     return counts
+
+
+def restore_settings(obj, logo, actor):
+    """Apply a validated settings record while preserving all business rows."""
+    storage = SystemSettings._meta.get_field('letterhead_logo').storage
+    saved_logo = None
+    obj.pk = 1
+    obj.updated_by = actor
+    obj.updated_at = timezone.now()
+    try:
+        if logo:
+            saved_logo = storage.save(f'invoice-branding/import-{uuid.uuid4().hex}{Path(logo.name).suffix.lower()}', logo)
+            obj.letterhead_logo = saved_logo
+        with transaction.atomic():
+            exists = SystemSettings.objects.filter(pk=1).exists()
+            DeserializedObject(obj).save()
+    except Exception:
+        if saved_logo:
+            storage.delete(saved_logo)
+        raise
+    return {'added': int(not exists), 'updated': int(exists), 'kept': 0}

@@ -55,6 +55,8 @@ These files and folders belong to each installation, not to the shared source:
 
 A file beginning with a dot, such as `.env`, may be hidden by the file browser. Do not upload these private items to GitHub or replace them with development copies.
 
+Before trying v2.1.0-rc.1, follow the [Django 5.2 LTS upgrade guide](UPGRADE-V2.1.md). Keep an existing installation on its selected release and use that release’s dependency pins.
+
 ## 5. Why the database needs special care
 
 A **migration** is an instruction that changes the database structure, such as adding a field. The clean source repository and the older office installation have different sets of these instructions.

@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.0-rc.1 — 29 November 2026
+
+- Upgraded to Django 5.2.19 LTS and the tested REST Framework, PDF and frontend build dependencies. Vite builds the frontend and Knowledge Base.
+- Added the tender, offer, deposit voucher and final-order workflow. Billing uses the applicable commencement rule, with first-month rent prorated by calendar days and actual holiday closure.
+- Added Admin controls for billing dates, deposits, extension fees, notice interest, annual revisions and expiry alerts, with a searchable rules guide.
+- Added reviewed batch linking for historical bills. Invoice amounts and receipts are retained.
+- Added separate import and export packages for settings, email templates, users, premises, and estate and billing records. Older complete business backups remain supported.
+
+See the [prerelease upgrade guide](docs/UPGRADE-V2.1.md) before applying migrations or updating any existing installation.
+
 ## 27 November 2026 — Allotments, extension fees and deposits
 
 - Record and search allotment terms from the allottee register. Admin can switch the premises register and additional allotment fields on or off. The term form opens an approval and reason prompt for date exceptions. Term history supports reviewed deletion of records without protected links.

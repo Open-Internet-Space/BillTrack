@@ -271,7 +271,7 @@ export default function App() {
         {page !== "knowledge" && loadState.loading && <div role="status" className="card">Loading current records…</div>}
         {page !== "knowledge" && loadState.error && <div role="alert" className="card load-error"><p>{loadState.error}</p><button className="btn-primary" onClick={refreshData}>Retry</button></div>}
         <div hidden={loadState.loading || Boolean(loadState.error)}>
-        {page === "dashboard" && stats && <Dashboard stats={stats} bills={bills} tenants={tenants} onOpenBills={openBills} refresh={refreshData} refreshing={loadState.loading} estateAttention={<EstateAttention onOpenBills={openBills} refreshKey={revision} onOpen={openEstate} premisesEnabled={user.premises_enabled} />} />}
+        {page === "dashboard" && stats && <Dashboard stats={stats} bills={bills} tenants={tenants} onOpenBills={openBills} refresh={refreshData} refreshing={loadState.loading} estateAttention={<EstateAttention onOpenBills={openBills} refreshKey={revision} onOpen={openEstate} premisesEnabled={user.premises_enabled} expiryDays={user.estate_rules?.expiry_alert_days} />} />}
         {page === "allotments" && <>
           {estateContext?.premises && user.premises_enabled && <PremisesPage
             revision={revision} selectedId={estateContext.premisesId} setModal={setModal}
@@ -324,7 +324,7 @@ export default function App() {
             refreshData(); showToast('Premises saved');
           })} />}
           {modal.type === 'estateTerm' && <AllotmentForm term={modal.data} renewalOf={modal.renewalOf} tenant={modal.tenant} tenants={tenants}
-            premisesEnabled={user.premises_enabled} additionalDetails={user.allotment_details_enabled} onClose={closeModal} onSave={data => saveModal(async () => {
+            premisesEnabled={user.premises_enabled} additionalDetails={user.allotment_details_enabled} estateRules={user.estate_rules} onClose={closeModal} onSave={data => saveModal(async () => {
             if (modal.data) await API.patch(`/allotments/${modal.data.id}/`, data); else await API.post('/allotments/', data);
             refreshData(); showToast('Allotment saved');
           })} />}
@@ -340,7 +340,7 @@ export default function App() {
             if(modal.data) await API.patch(`/rent-revisions/${modal.data.id}/`,data); else await API.post('/rent-revisions/',data);
             refreshData(); showToast('Reviewed rent rate saved');
           })} />}
-          {modal.type === "addTenant" && <TenantForm premisesEnabled={user.premises_enabled} additionalDetails={user.allotment_details_enabled} onSave={data => saveModal(async () => {
+          {modal.type === "addTenant" && <TenantForm premisesEnabled={user.premises_enabled} additionalDetails={user.allotment_details_enabled} estateRules={user.estate_rules} onSave={data => saveModal(async () => {
             await API.post("/tenants/", data);
             refreshData();
             showToast("Allotment added");
@@ -350,7 +350,7 @@ export default function App() {
             refreshData();
             showToast(data.active ? "Allotment activated" : "Allotment deactivated");
           })} />}
-          {modal.type === "editTenant" && <TenantForm tenant={modal.data} onOpenRentRates={openRentRates} premisesEnabled={user.premises_enabled} additionalDetails={user.allotment_details_enabled} onSave={data => saveModal(async () => {
+          {modal.type === "editTenant" && <TenantForm tenant={modal.data} onOpenRentRates={openRentRates} premisesEnabled={user.premises_enabled} additionalDetails={user.allotment_details_enabled} estateRules={user.estate_rules} onSave={data => saveModal(async () => {
             await API.put(`/tenants/${modal.data.id}/`, data);
             refreshData();
             showToast("Allotment updated");

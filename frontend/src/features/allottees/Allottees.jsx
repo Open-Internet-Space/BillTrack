@@ -58,7 +58,7 @@ export function Allottees({ tenants, onOpenBills, onOpenDraft, onOpenEstate, onO
           <tbody>
             {pagination.pageRows.map(t => (
               <tr key={t.id} className="row-hover" style={{ borderBottom: "1px solid #21262d" }}>
-                <td style={{ padding: "12px 16px", fontWeight: 600 }}>{allotteeLabel(t)}{t.contract_draft?.unavailable?.length > 0 && <div className="form-feedback">Contract incomplete</div>}</td>
+                <td style={{ padding: "12px 16px", fontWeight: 600 }}>{allotteeLabel(t)}{(t.contract_draft?.in_progress || t.contract_draft?.unavailable?.length > 0) && <div className="form-feedback">Contract incomplete</div>}</td>
                 <td style={{ padding: "12px 16px" }}><TypeBadge type={t.type} /></td>
                 <td style={{ padding: "12px 16px", fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: "#8b949e" }}>
                   {t.contact_not_provided ? "Not Provided" : t.contact || "-"}<br /><span style={{ fontSize: 11 }}>{t.email_not_provided ? "Not Provided" : t.email || "-"}</span>
@@ -67,7 +67,11 @@ export function Allottees({ tenants, onOpenBills, onOpenDraft, onOpenEstate, onO
                 <td style={{ padding: "12px 16px" }}>{t.last_billed_month || "Never billed"}</td>
                 <td style={{ padding: "12px 16px", fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: "#8b949e" }}>Due 5d after receipt<br /><span style={{ fontSize: 12 }}>{t.penalty_type || "system"} / {t.custom_penalty_frequency || "system"}</span></td>
                 <td style={{ padding: "12px 16px", fontSize: 11, color: t.active ? "#22c55e" : "#ef4444", fontWeight: 700 }}>{t.active ? "● ACTIVE" : "○ INACTIVE"}</td>
-                <td style={{ padding: "12px 16px" }}><div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => setModal({ type: "editTenant", data: t })}>Edit</button><button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => onOpenEstate({ tenant: t.id, tenantName: allotteeLabel(t), tenantActive: t.active })}>View term history</button>{onOpenDraft && <button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => onOpenDraft({allotteeId:t.id})}>Prepare Gmail</button>}<button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} aria-label={`Raise bill for ${allotteeLabel(t)}`} disabled={!t.active} title={t.active ? "Open this allottee's bills" : "Activate this allottee before raising bills"} onClick={() => onOpenBills({ tenant: t.id })}>Raise Bill</button>
+                <td style={{ padding: "12px 16px" }}><div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => setModal({ type: "editTenant", data: t })}>Edit</button><button type="button" className={t.has_term_history === false ? "btn-ghost term-history-missing" : "btn-ghost"}
+                    style={{ padding: "4px 10px", fontSize: 11 }}
+                    title={t.has_term_history === false ? "No term recorded" : undefined}
+                    aria-label={t.has_term_history === false ? "View term history (No term recorded)" : undefined}
+                    onClick={() => onOpenEstate({ tenant: t.id, tenantName: allotteeLabel(t), tenantActive: t.active })}>View term history</button>{onOpenDraft && <button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => onOpenDraft({allotteeId:t.id})}>Prepare Gmail</button>}<button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} aria-label={`Raise bill for ${allotteeLabel(t)}`} disabled={!t.active} title={t.active ? "Open this allottee's bills" : "Activate this allottee before raising bills"} onClick={() => onOpenBills({ tenant: t.id })}>Raise Bill</button>
                   <button type="button" className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }}
                     aria-label={`Rent rates for ${allotteeLabel(t)}`} onClick={() => onOpenRentRates(t)}>Rent rates</button>
                   <button type="button" className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} disabled={deleting}

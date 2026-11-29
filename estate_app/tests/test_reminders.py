@@ -19,7 +19,7 @@ def send_reviewed(today):
  prepared=prepare_messages({group['uuid'] for group in groups},template,1,today)
  return send_reminders(today=today,confirmed=prepared,user_id=1)
 
-@override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage',EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+@override_settings(STORAGES={'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}},EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
  EMAIL_HOST='smtp.gmail.com',EMAIL_PORT=587,EMAIL_USE_TLS=True,
  EMAIL_HOST_USER='sender@example.invalid',EMAIL_HOST_PASSWORD='test-only',
  DEFAULT_FROM_EMAIL='sender@example.invalid')

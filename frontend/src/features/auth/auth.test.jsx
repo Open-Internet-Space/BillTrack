@@ -25,26 +25,26 @@ test("login shows BillTrack branding and labeled sign-in fields", () => {
 
 test('login errors remain inline until dismissed, with no disappearing timer', async () => {
   global.IS_REACT_ACT_ENVIRONMENT=true;
-  global.fetch=jest.fn(async () => ({ ok:false,status:401,json:async () => ({error:'Invalid credentials'}) }));
+  global.fetch=vi.fn(async () => ({ ok:false,status:401,json:async () => ({error:'Invalid credentials'}) }));
   const container=document.createElement('div');document.body.appendChild(container);
   const root=createRoot(container);
   try {
     await act(async () => root.render(<App />));
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     await act(async () => container.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
     expect(container.querySelector('.login-panel [role="alert"]').textContent).toContain('Invalid credentials');
-    act(() => jest.advanceTimersByTime(10000));
+    act(() => vi.advanceTimersByTime(10000));
     expect(container.querySelector('.login-panel [role="alert"]').textContent).toContain('Invalid credentials');
     act(() => container.querySelector('button[aria-label="Dismiss error"]').click());
     expect(container.querySelector('.login-panel [role="alert"]')).toBeNull();
-  } finally { act(() => root.unmount());container.remove();jest.useRealTimers(); }
+  } finally { act(() => root.unmount());container.remove();vi.useRealTimers(); }
 });
 
 test('temporary startup authentication failure preserves the token and offers retry', async () => {
   global.IS_REACT_ACT_ENVIRONMENT=true;
   localStorage.setItem('token','saved-token');
   let fail=true;
-  global.fetch=jest.fn(async url => {
+  global.fetch=vi.fn(async url => {
     if (url.includes('/auth/me/')) {
       if (fail) throw new TypeError('Failed to fetch');
       return {ok:true,json:async () => ({username:'tester'})};
@@ -65,7 +65,7 @@ test('temporary startup authentication failure preserves the token and offers re
 test('expired credentials preserve an open form until sign-in navigation is confirmed', async () => {
   const {container,close}=await signedInApp((url,options) => options.method==='POST' && url.endsWith('/payments/')
     ? Promise.resolve({ok:false,status:401,json:async () => ({detail:'Invalid token.'})}) : null);
-  const confirm=jest.spyOn(window,'confirm').mockReturnValue(false);
+  const confirm=vi.spyOn(window,'confirm').mockReturnValue(false);
   try {
     await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent==='Bills').click());
     act(() => [...container.querySelectorAll('button')].find(node => node.textContent==='Pay').click());
@@ -85,15 +85,15 @@ test('expired credentials preserve an open form until sign-in navigation is conf
 });
 
 test('an older success notification cannot dismiss a newer error', async () => {
-  jest.useFakeTimers();
-  const open=jest.spyOn(window,'open').mockReturnValue(null);
+  vi.useFakeTimers();
+  const open=vi.spyOn(window,'open').mockReturnValue(null);
   const {container,close}=await signedInApp();
   try {
     await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent==='Bills').click());
     act(() => [...container.querySelectorAll('button')].find(node => node.textContent==='Invoice').click());
-    act(() => jest.advanceTimersByTime(4000));
+    act(() => vi.advanceTimersByTime(4000));
     expect(container.querySelector('[role="alert"]').textContent).toContain('Allow pop-ups');
-  } finally {close();open.mockRestore();jest.useRealTimers();}
+  } finally {close();open.mockRestore();vi.useRealTimers();}
 });
 
 test('login offers the existing authenticator recovery route', async () => {

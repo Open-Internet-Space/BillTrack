@@ -11,6 +11,8 @@ from django.db import models, router, transaction
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from .settings import SystemSettings, TERM_RULE_DEFAULTS
+
 
 def calendar_months(day, months):
     index = day.year * 12 + day.month - 1 + months
@@ -92,6 +94,17 @@ class Allotment(models.Model):
     source_notice = models.CharField(max_length=100, blank=True)
     award_reference = models.CharField(max_length=250)
     letter_issued_on = models.DateField()
+    estate_rule_snapshot = models.JSONField(default=dict, editable=False)
+    tender_reference = models.CharField(max_length=250, blank=True, default='')
+    tender_selection = models.CharField(max_length=2, blank=True, default='',
+        choices=[('H1', 'H1'), ('L1', 'L1')])
+    tender_finalised_on = models.DateField(null=True, blank=True)
+    offer_reference = models.CharField(max_length=250, blank=True, default='')
+    offer_issued_on = models.DateField(null=True, blank=True)
+    offer_communicated_on = models.DateField(null=True, blank=True)
+    construction_basis = models.CharField(max_length=10, blank=True, default='',
+        choices=[('institute', 'Institute-built'), ('allottee', 'Allottee-built')])
+    retail_commenced_on = models.DateField(null=True, blank=True)
     start_date = models.DateField()
     end_date = models.DateField()
     rent_basis = models.CharField(max_length=10, choices=[('area', 'Area × accepted rate'), ('flat', 'Flat monthly charge')], default='area')
@@ -144,6 +157,54 @@ class Allotment(models.Model):
                                     condition=models.Q(renewal_of__isnull=True, shop__isnull=True),
                                     name='estate_register_award_reference'),
         ]
+
+    def estate_rule(self, name):
+        return self.estate_rule_snapshot.get(name, TERM_RULE_DEFAULTS[name])
+
+    @property
+    def notice_rent_rule(self):
+        root = self.original_award
+        return {'increase': root.estate_rule('notice_annual_increase_basis_points'),
+                'month': root.estate_rule('notice_annual_increase_month')}
+
+    @property
+    def notice_extension_fee(self):
+        return Decimal(self.estate_rule('notice_extension_fee_paise')) / 100
+
+    @property
+    def offer_deposit_due_on(self):
+        communicated = self.offer_communicated_on or self.offer_issued_on
+        return communicated + dt.timedelta(days=self.estate_rule('offer_deposit_days')) if communicated else None
+
+    @property
+    def billing_commences_on(self):
+        from ..estate.billing import billing_commencement
+        return billing_commencement(self.construction_basis, self.letter_issued_on, self.retail_commenced_on,
+            wait_days=self.estate_rule('institute_wait_days'),
+            cutoff_day=self.estate_rule('institute_billing_cutoff_day'))
+
+    def validate_document_dates(self):
+        rules = self.estate_rule_snapshot
+        if not isinstance(rules, dict) or rules.keys() - TERM_RULE_DEFAULTS.keys():
+            raise ValidationError({'estate_rule_snapshot': 'Invalid saved estate rules.'})
+        for name, value in rules.items():
+            if type(value) is not int:
+                raise ValidationError({'estate_rule_snapshot': 'Saved estate rules must be whole numbers.'})
+            field = SystemSettings._meta.get_field(name)
+            field.clean(value, None)
+        if self.offer_communicated_on and (not self.offer_issued_on or self.offer_communicated_on < self.offer_issued_on):
+            raise ValidationError({'offer_communicated_on': 'Communication cannot precede the offer letter.'})
+        if self.offer_issued_on and self.tender_finalised_on and self.offer_issued_on < self.tender_finalised_on:
+            raise ValidationError({'offer_issued_on': 'The offer cannot precede tender finalisation.'})
+        if self.letter_issued_on and any(day and day > self.letter_issued_on for day in
+                (self.tender_finalised_on, self.offer_issued_on, self.offer_communicated_on)):
+            raise ValidationError({'letter_issued_on': 'The final order cannot precede the tender or offer evidence.'})
+        if self.retail_commenced_on:
+            if self.construction_basis != 'allottee':
+                raise ValidationError({'retail_commenced_on': 'Record this date for an allottee-built shop.'})
+            if (self.start_date and self.retail_commenced_on < self.start_date) or (
+                    self.end_date and self.retail_commenced_on > self.effective_end) or self.retail_commenced_on > timezone.localdate():
+                raise ValidationError({'retail_commenced_on': 'Record an actual opening date within the term.'})
 
     @property
     def register_label(self):
@@ -205,7 +266,7 @@ class Allotment(models.Model):
 
     @property
     def vacation_due_date(self):
-        return self.vacation_deadline or calendar_months(self.effective_end, 1)
+        return self.vacation_deadline or calendar_months(self.effective_end, self.estate_rule('vacation_window_months'))
 
     @property
     def security_held(self):
@@ -223,7 +284,7 @@ class Allotment(models.Model):
         term = self.original_award
         while getattr(term, 'renewal', None):
             term = term.renewal
-        return calendar_months(term.effective_end, 3)
+        return calendar_months(term.effective_end, term.estate_rule('security_refund_review_months'))
 
     def status_on(self, day):
         if day < self.start_date:
@@ -246,6 +307,7 @@ class Allotment(models.Model):
             raise ValidationError({'measurement_reference': 'Record the measurement reference for this notice-based allotment.'})
 
     def clean(self):
+        self.validate_document_dates()
         self.validate_rent_basis()
         if not all([self.tenant_id, self.start_date, self.end_date, self.letter_issued_on]):
             return
@@ -380,6 +442,9 @@ class Allotment(models.Model):
             else:
                 from .allottees import Tenant
                 Tenant.objects.using(using).filter(pk=self.tenant_id).update(active=models.F('active'))
+            if created and not self.estate_rule_snapshot:
+                rules = SystemSettings.estate_rule_values(using=using)
+                self.estate_rule_snapshot = {name: rules[name] for name in TERM_RULE_DEFAULTS}
             self.full_clean()
             result = super().save(*args, **kwargs)
             if created and not self.renewal_of_id and self.source_notice in (
@@ -394,8 +459,8 @@ class Allotment(models.Model):
 
     def seed_requirements(self):
         for kind, due, applicable, reason in [
-            ('police', self.letter_issued_on + dt.timedelta(days=30), True, ''),
-            ('gst', self.letter_issued_on + dt.timedelta(days=90), not bool(self.tenant.gstin), 'GST already recorded'),
+            ('police', self.letter_issued_on + dt.timedelta(days=self.estate_rule('police_verification_days')), True, ''),
+            ('gst', self.letter_issued_on + dt.timedelta(days=self.estate_rule('gst_registration_days')), not bool(self.tenant.gstin), 'GST already recorded'),
             ('food', None, not self.shop_id or self.shop.category in ('day_food', 'night_utility'), 'Non-food utility activity'),
         ]:
             self.requirements.get_or_create(kind=kind, defaults={'due_date': due, 'applicable': applicable,

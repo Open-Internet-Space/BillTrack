@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from estate_app.maintenance import rollback_catalog
 
-@override_settings(STATICFILES_STORAGE='django.contrib.staticfiles.storage.StaticFilesStorage')
+@override_settings(STORAGES={'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}})
 class MaintenanceTests(TestCase):
  def setUp(self):
   self.user=User.objects.create_superuser('maintenance-admin','admin@example.invalid','test-password')

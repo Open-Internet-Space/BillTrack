@@ -1,5 +1,50 @@
 import { act, sampleTenant, sampleBill, fillInput, choose, signedInApp } from "../../test-support/app";
 
+test('a new allotment can save the documents before the final order', async () => {
+  const { container, close } = await signedInApp();
+  const button = label => [...container.querySelectorAll('button')].find(item => item.textContent === label);
+  try {
+    await act(async () => button('Allotments').click());
+    const add = [...container.querySelectorAll('button')].find(item => item.textContent.includes('Add Allotment'));
+    await act(async () => add.click());
+    const include = [...container.querySelectorAll('label')].find(item => item.textContent.includes('Include contract details'));
+    act(() => include.querySelector('input').click());
+    const find = id => container.querySelector('#' + id);
+    act(() => {
+      fillInput(find('tenantform-name'), 'Example shop');
+      fillInput(find('tenantform-type'), 'Shop');
+      fillInput(find('term-offer_reference'), 'Offer 12');
+      fillInput(find('term-offer_issued_on'), '2026-05-20');
+      fillInput(find('term-offer_communicated_on'), '2026-05-22');
+      choose(find('term-tender-selection'), 'H1');
+    });
+    expect(container.querySelector('dialog').textContent).toContain('Security deposit due');
+    await act(async () => button('Save progress').click());
+    const request = global.fetch.mock.calls.find(([url, options]) => url === '/api/tenants/' && options?.method === 'POST');
+    expect(JSON.parse(request[1].body).contract).toMatchObject({
+      in_progress: true, offer_reference: 'Offer 12', offer_communicated_on: '2026-05-22', tender_selection: 'H1',
+    });
+  } finally { close(); }
+});
+
+test('View term history warns only when no recorded term exists', async () => {
+  const { container, close } = await signedInApp(url => url === '/api/tenants/'
+    ? Promise.resolve({ ok: true, json: async () => [
+      { ...sampleTenant, name: 'No terms', has_term_history: false },
+      { ...sampleTenant, id: 2, name: 'Recorded term', has_term_history: true },
+    ] }) : null);
+  try {
+    const nav = [...container.querySelectorAll('button')].find(button => button.textContent === 'Allotments');
+    await act(async () => nav.click());
+    const buttons = [...container.querySelectorAll('tbody button')]
+      .filter(button => button.textContent === 'View term history');
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].classList.contains('term-history-missing')).toBe(true);
+    expect(buttons[0].getAttribute('aria-label')).toContain('No term recorded');
+    expect(buttons[1].classList.contains('term-history-missing')).toBe(false);
+  } finally { close(); }
+});
+
 test('Allotments can deactivate and reactivate a record without deleting it', async () => {
   let tenant = sampleTenant;
   const changes = [];
@@ -199,8 +244,8 @@ test.each([false, true])('allotment Delete previews the server action and refres
   const record = { ...sampleTenant, name: 'Demo', allotment_description: 'Office' };
   let changed = false;
   const effect = hasHistory ? 'Deactivate: Demo' : 'Delete: Demo';
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-  const reason = jest.spyOn(window, 'prompt').mockReturnValue('Remove unused or retired record');
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const reason = vi.spyOn(window, 'prompt').mockReturnValue('Remove unused or retired record');
   const reply = body => Promise.resolve({ ok: true, json: async () => body });
   const { container, close } = await signedInApp((url, options) => {
     if (url.endsWith('/tenants/1/deletion-preview/')) return reply({ affected: [effect], confirmation: 'reviewed' });

@@ -19,7 +19,7 @@ function LegacyDispatchForm({ bill, onSave, onClose }) {
       const issue = value ? new Date(`${value}T00:00:00Z`) : null;
       let dueDate = p.due_date;
       if (issue && !Number.isNaN(issue.getTime())) {
-        issue.setUTCDate(issue.getUTCDate() + 5);
+        issue.setUTCDate(issue.getUTCDate() + (bill.payment_window_days ?? 5));
         if (!Number.isNaN(issue.getTime())) dueDate = issue.toISOString().slice(0, 10);
       }
       return { ...p, issue_date: value, due_date: dueDate };
@@ -33,7 +33,7 @@ function LegacyDispatchForm({ bill, onSave, onClose }) {
         <div><label htmlFor="billdispatchform-bill">Bill</label><input id="billdispatchform-bill" className="inp" value={`${(bill.tenant_display_name || bill.tenant_name)} - ${bill.month_name} ${bill.year}`} disabled /></div>
         <div><label htmlFor="billdispatchform-dispatch-ref-no">Dispatch / Ref. No.</label><input id="billdispatchform-dispatch-ref-no" className="inp" value={form.dispatch_ref_no} onChange={e => set("dispatch_ref_no", e.target.value)} /></div>
         <div><label htmlFor="billdispatchform-date-of-signature-issue">Confirmed Receipt Date (Issue Date)</label><input id="billdispatchform-date-of-signature-issue" aria-describedby="billdispatchform-receipt-help" className="inp" type="date" max={new Date().toLocaleDateString("en-CA")} value={form.issue_date} onChange={e => setIssueDate(e.target.value)} /></div>
-        <p id="billdispatchform-receipt-help" style={{ fontSize: 12, color: "#8b949e", margin: 0 }}>Confirm only after receipt through mail. Counting starts the following day; payment is due on day five. Leave blank to keep Pending Receipt.</p>
+        <p id="billdispatchform-receipt-help" style={{ fontSize: 12, color: "#8b949e", margin: 0 }}>Confirm only after receipt through mail. Counting starts the following day. Payment is due {bill.payment_window_days ?? 5} calendar days after receipt. Leave blank to keep Pending Receipt.</p>
         <div><label htmlFor="billdispatchform-due-date">{form.issue_date ? "Due Date (calculated)" : "Tentative Due Date"}</label><input id="billdispatchform-due-date" className="inp" type="date" readOnly value={form.due_date} /></div>
         <div><label htmlFor="billdispatchform-change-reason">Reason for this change</label><textarea className="inp" id="billdispatchform-change-reason" required maxLength={2000} value={form.change_reason} onChange={e=>set('change_reason',e.target.value)} /></div>
       </div>
@@ -68,7 +68,7 @@ function NoticeDispatchForm({ bill, onSave, onClose }) {
   };
   return <div style={{ width: 520, maxWidth: '100%' }}>
     <h2 id="modal-title">Notice dates and email dispatch</h2>
-    <p className="payment-guidance">Payment is due seven calendar days after raising. Confirmed dispatch starts interest only after the later of dispatch and that deadline. Saving here sends no email.</p>
+    <p className="payment-guidance">Payment is due {bill.payment_window_days ?? 7} calendar days after raising. Confirmed dispatch starts interest only after the later of dispatch and that deadline. Saving here sends no email.</p>
     <div className="bill-form-grid">
       <div><label htmlFor="notice-raised">Invoice raised date</label><input className="inp" id="notice-raised" type="date" value={form.raised_date} onChange={set('raised_date')} /></div>
       <div><label htmlFor="notice-office-reference">Office dispatch / reference</label><input className="inp" id="notice-office-reference" value={form.dispatch_ref_no} onChange={set('dispatch_ref_no')} /></div>

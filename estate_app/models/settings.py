@@ -2,12 +2,32 @@ from ..email_drafts.validation import validate_recipients
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 
 
 def validate_invoice_logo_size(upload):
     if upload.size > 2 * 1024 * 1024:
         raise ValidationError('Choose a logo smaller than 2 MB.')
+
+
+TERM_RULE_DEFAULTS = {
+    'institute_wait_days': 15,
+    'institute_billing_cutoff_day': 15,
+    'offer_deposit_days': 7,
+    'post_order_deposit_days': 7,
+    'security_refund_review_months': 3,
+    'security_rent_months': 3,
+    'security_rounding_rupees': 100,
+    'notice_extension_fee_paise': 100000,
+    'notice_payment_days': 7,
+    'notice_interest_basis_points': 1200,
+    'notice_interest_year_days': 365,
+    'notice_annual_increase_basis_points': 500,
+    'notice_annual_increase_month': 4,
+    'vacation_window_months': 1,
+    'police_verification_days': 30,
+    'gst_registration_days': 90,
+}
 
 
 class SystemSettings(models.Model):
@@ -23,6 +43,51 @@ class SystemSettings(models.Model):
         help_text='Allow BillTrack to send bill reminder emails.')
     bill_email_copy_enabled = models.BooleanField('Bills email format for copying', default=True,
         help_text='Allow staff to generate and copy bill email drafts.')
+
+    institute_wait_days = models.PositiveSmallIntegerField('Days to add to final allotment order',
+        default=15, validators=[MaxValueValidator(365)])
+    institute_billing_cutoff_day = models.PositiveSmallIntegerField('Monthly checkpoint cutoff day',
+        default=15, validators=[MinValueValidator(1), MaxValueValidator(27)],
+        help_text='If the checkpoint falls on or before this day, billing starts on the following day in that month. Otherwise it starts on the first of the next month.')
+    offer_deposit_days = models.PositiveSmallIntegerField('Offer deposit deadline (calendar days)',
+        default=7, validators=[MaxValueValidator(365)])
+    post_order_deposit_days = models.PositiveSmallIntegerField('Post-order deposit deadline (calendar days)',
+        default=7, validators=[MaxValueValidator(365)])
+    security_refund_review_months = models.PositiveSmallIntegerField('Refund review window (calendar months)',
+        default=3, validators=[MaxValueValidator(60)])
+    security_rent_months = models.PositiveSmallIntegerField('Initial monthly rents in security requirement',
+        default=3, validators=[MinValueValidator(1), MaxValueValidator(36)])
+    security_rounding_rupees = models.PositiveIntegerField('Round security upward to a multiple of (₹)',
+        default=100, validators=[MinValueValidator(1), MaxValueValidator(100000)])
+    notice_extension_fee_paise = models.PositiveIntegerField('Notice extension fee before tax (paise)',
+        default=100000, validators=[MaxValueValidator(100000000)],
+        help_text='Enter 100000 for ₹1,000. Tax is reviewed on each assessment.')
+    legacy_payment_days = models.PositiveSmallIntegerField('Legacy payment deadline after confirmed receipt (calendar days)',
+        default=5, validators=[MaxValueValidator(365)])
+    notice_payment_days = models.PositiveSmallIntegerField('Notice invoice payment deadline (calendar days)',
+        default=7, validators=[MaxValueValidator(365)])
+    notice_interest_basis_points = models.PositiveSmallIntegerField(default=1200, validators=[MaxValueValidator(10000)])
+    notice_interest_year_days = models.PositiveSmallIntegerField('Notice interest days in a year',
+        default=365, choices=[(365, '365 days'), (366, '366 days')])
+    notice_annual_increase_basis_points = models.PositiveSmallIntegerField(default=500, validators=[MaxValueValidator(10000)])
+    notice_annual_increase_month = models.PositiveSmallIntegerField('Annual notice rent revision month',
+        default=4, choices=list(enumerate(('January', 'February', 'March', 'April', 'May', 'June', 'July',
+            'August', 'September', 'October', 'November', 'December'), start=1)),
+        help_text='The annual review falls on the first day of this month.')
+    vacation_window_months = models.PositiveSmallIntegerField('Vacation window (calendar months)',
+        default=1, validators=[MaxValueValidator(60)])
+    police_verification_days = models.PositiveSmallIntegerField('Police verification deadline (calendar days)',
+        default=30, validators=[MaxValueValidator(365)])
+    gst_registration_days = models.PositiveSmallIntegerField('GST registration deadline (calendar days)',
+        default=90, validators=[MaxValueValidator(365)])
+    expiry_alert_days = models.PositiveSmallIntegerField('Expiry alert window (calendar days)',
+        default=90, validators=[MaxValueValidator(730)])
+
+    @classmethod
+    def estate_rule_values(cls, *, using=None):
+        fields = (*TERM_RULE_DEFAULTS, 'expiry_alert_days')
+        stored = cls.objects.using(using).filter(pk=1).values(*fields).first()
+        return stored if stored is not None else {name: cls._meta.get_field(name).get_default() for name in fields}
 
     @classmethod
     def feature_enabled(cls, name):

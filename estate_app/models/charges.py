@@ -98,8 +98,8 @@ class EstateCharge(models.Model):
         if self.kind == 'extension_fee':
             if term.extension_number >= 2:
                 raise ValidationError('The original award already has its two permitted extensions.')
-            if term.notice_governed and self.net_amount != Decimal('1000'):
-                raise ValidationError({'net_amount': 'The notified extension fee is 1000 before explicitly reviewed tax.'})
+            if term.notice_governed and self.net_amount != term.notice_extension_fee:
+                raise ValidationError({'net_amount': f'The notified extension fee is ₹{term.notice_extension_fee:.2f} before explicitly reviewed tax.'})
         if self.renewal_term_id and (self.kind != 'extension_fee' or self.renewal_term.renewal_of_id != self.allotment_id):
             raise ValidationError('An extension fee must link only to the following term of this allotment.')
         previous = type(self).objects.filter(pk=self.pk).first() if self.pk and not self._state.adding else None

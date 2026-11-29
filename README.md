@@ -2,7 +2,7 @@
 
 BillTrack helps estate offices manage allotments, renewals, rent, and collections. Staff can track upcoming expiries, apply rent revisions and holiday waivers, raise invoices and extension fee demands, and record payments and security deposits. The dashboard brings outstanding dues and follow-up actions into view, and the searchable Knowledge Base guides staff through daily workflows.
 
-Estate management, allotment-wise billing and staff guides. See the [changelog](CHANGELOG.md), [estate workflow](docs/ESTATE-WORKFLOW.md), and [extensions and security deposits tutorial](docs/EXTENSIONS-AND-SECURITY-DEPOSITS.md).
+Estate management, allotment-wise billing and staff guides. See the [changelog](CHANGELOG.md), [estate workflow](docs/ESTATE-WORKFLOW.md), [business rules](docs/BILLTRACK-RULES.md), [selective transfer](docs/ADMIN-DATA-TRANSFER.md), and [extensions and security deposits tutorial](docs/EXTENSIONS-AND-SECURITY-DEPOSITS.md).
 
 Superuser corrections and retained before/after snapshots: [Activity log](docs/ACTIVITY-HISTORY.md).
 
@@ -10,11 +10,16 @@ Every bill. Every payment. In view.
 
 An [Open Internet](https://www.anopeninternet.eu.org/) Project, developed independently as a personal project for billing and estate management.
 
+## Releases
+
+- **Stable release** — [BillTrack v2.0.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.0.0).
+- **Prerelease** — [BillTrack v2.1.0-rc.1](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0-rc.1), with Django 5.2 LTS, configurable estate rules and selective transfer packages.
+
 ## Deployment scope
 
-BillTrack v2.0.0 is intended for local or access-controlled private installations. Keep the live application, database, uploaded files, credentials, logs, exports, and backups private.
+BillTrack is intended for local or access-controlled private installations. Keep databases, private configuration, uploads, exports and backups with the installation.
 
-**Do not update Django for this release.** Use the tested dependencies in `requirements.txt`, including `Django==4.2.11`. Django 4.2 no longer receives security fixes. Keep BillTrack off the public internet until a separately tested dependency upgrade is available. See the [Django support notice](https://www.djangoproject.com/weblog/2026/apr/07/security-releases/) and [security policy](SECURITY.md).
+Install the exact dependency pins for the release you choose. This prerelease uses **Django 5.2.19 LTS**. The stable v2.0.0 release retains its older Django pin and requires a separate upgrade. Follow the [prerelease upgrade guide](docs/UPGRADE-V2.1.md) and [security policy](SECURITY.md).
 
 ## Which folder is for what?
 

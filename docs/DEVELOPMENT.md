@@ -8,7 +8,7 @@ For an explanation of these roles, see [Setup and updates](SETUP.md). For first-
 
 Use the development copy's own Python environment, `.env`, database, uploads and output folders. Use made-up accounts and records. Never run tests that write data against the office installation, and never use real mailboxes for automated mail tests.
 
-On the same computer as the live server, use port 8001 for a temporary test server and leave the office port 8000 alone. The setup guides explain the corresponding private origin setting.
+On the same computer as the live server, use port 8001 for a temporary test server and leave the office port 8000 alone. The setup guides explain the corresponding private origin setting. See the [prerelease upgrade guide](UPGRADE-V2.1.md) for the Django 5.2 runtime and upgrade checks.
 
 Use [the component map](COMPONENT-MAP.md) to find the files for the feature you are changing. Reuse the application's existing patterns.
 
@@ -43,7 +43,7 @@ From the development root in PowerShell:
 ```powershell
 Set-Location frontend
 npm ci
-npm test -- --watchAll=false --runInBand
+npm test
 $env:BUILD_PATH = '../frontend_build'
 npm run build
 Remove-Item Env:BUILD_PATH
@@ -53,7 +53,7 @@ Set-Location ..
 
 The tests check the browser code. The build produces the files used by the running application and regenerates the Knowledge Base from its selected Markdown guides. On Linux, use `BUILD_PATH=../frontend_build npm run build` instead of the PowerShell environment-variable steps.
 
-If Windows npm wrappers fail because an installation path contains special characters, use a direct Node invocation of the installed `react-scripts` entry point. Do not change the office folder to work around a development-path error.
+Run `npm start` for the loopback Vite server. The default API target is the separate local Django listener on port 9000. Use the Django-served build when checking account pages and Admin.
 
 Manually check affected screens and outputs using made-up records. For email previews use fake or local-memory mail backends; do not send real mail from automated tests.
 

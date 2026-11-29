@@ -26,6 +26,8 @@ th { text-align: left; font-family: var(--font-body); font-weight: 600; letter-s
 .btn-primary:hover:not(:disabled) { background: #ffbd3d; }
 .btn-ghost { background: transparent; color: #b1bac4; border: 1px solid #394451; padding: 7px 16px; border-radius: 6px; font-size: 13px; }
 .btn-ghost:hover:not(:disabled) { background: var(--surface-hover); border-color: #8b949e; color: #e6edf3; }
+.btn-ghost.term-history-missing { background: #351b21; color: #ffd4d7; border-color: #d85c66; box-shadow: 0 2px 8px #ef444470; }
+.btn-ghost.term-history-missing:hover:not(:disabled) { background: #4b242d; color: #fff0f1; border-color: #ff8790; }
 .btn-primary, .btn-ghost, .dashboard-entry, .app-sidebar nav button {
   transition: background-color var(--feedback-time) var(--feedback-ease), color var(--feedback-time) var(--feedback-ease), border-color var(--feedback-time) var(--feedback-ease), transform 100ms var(--feedback-ease);
 }

@@ -7,6 +7,7 @@ test('staff can search for a guide and follow a related guide inside BillTrack',
 
   try {
     await act(async () => button('Knowledge Base').click());
+    await act(async () => vi.dynamicImportSettled());
     expect(button('Knowledge Base').getAttribute('aria-current')).toBe('page');
     const search = container.querySelector('#guide-search');
     const article = container.querySelector('#knowledge-guide');

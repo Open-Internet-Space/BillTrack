@@ -30,11 +30,15 @@ USER_FIELDS = {'created_by', 'recorded_by', 'updated_by', 'dispatch_sender', 've
 MAX_IMPORT_SIZE = 25 * 1024 * 1024
 
 
-def export_data():
+def export_data(models=MODELS):
     records = []
     usernames = dict(User.objects.values_list('pk', 'username'))
-    for model in MODELS:
-        for record in serializers.serialize('python', model.objects.order_by('pk')):
+    config = SystemSettings.objects.first() if SystemSettings in models else None
+    for model in models:
+        rows = model.objects.order_by('pk')
+        if models == (SystemSettings,) and config is None:
+            rows = [SystemSettings(pk=1, updated_at=timezone.now())]
+        for record in serializers.serialize('python', rows):
             for field in USER_FIELDS & record['fields'].keys():
                 record['fields'][field] = usernames.get(record['fields'][field])
             # File paths are local; the actual validated image travels separately.
@@ -42,7 +46,6 @@ def export_data():
                 record['fields']['letterhead_logo'] = ''
             records.append(record)
     logo = None
-    config = SystemSettings.objects.first()
     if config and config.letterhead_logo:
         with config.letterhead_logo.open('rb') as stream:
             logo = {'name': Path(config.letterhead_logo.name).name,
@@ -59,7 +62,11 @@ class BackupJSONEncoder(DjangoJSONEncoder):
 
 
 def export_bytes():
-    return json.dumps(export_data(), cls=BackupJSONEncoder, indent=2).encode('utf-8')
+    return encode_export(export_data())
+
+
+def encode_export(data):
+    return json.dumps(data, cls=BackupJSONEncoder, indent=2).encode('utf-8')
 
 
 def validate_data(data):
@@ -105,17 +112,31 @@ def validate_data(data):
         if label == 'estate_app.tenant':
             fields.setdefault('contract_draft', {})
         if label == 'estate_app.systemsettings':
+            from ..models.settings import TERM_RULE_DEFAULTS
+            for rule, default in {**TERM_RULE_DEFAULTS, 'expiry_alert_days': 90, 'legacy_payment_days': 5}.items():
+                fields.setdefault(rule, default)
             fields.setdefault('email_draft_bcc', '')
             fields.setdefault('premises_enabled', False)
             fields.setdefault('allotment_details_enabled', False)
             for flag in ('new_signups_enabled', 'bill_email_enabled', 'bill_email_copy_enabled'):
                 fields.setdefault(flag, True)
         if label == 'estate_app.allotment':
+            fields.setdefault('estate_rule_snapshot', {})
             fields.setdefault('rent_basis', 'area')
             fields.setdefault('carry_forward_deposit', False)
             fields.setdefault('security_timing', '')
             fields.setdefault('security_offer_date', None)
             fields.setdefault('exception_reason', '')
+        if label == 'estate_app.bill':
+            fields.setdefault('billing_start_snapshot', None)
+            fields.setdefault('legacy_payment_days_snapshot', 5)
+        if label == 'estate_app.allotment':
+            for key in ('tender_reference', 'tender_selection', 'offer_reference', 'construction_basis'):
+                fields.setdefault(key, '')
+            for key in ('tender_finalised_on', 'offer_issued_on', 'offer_communicated_on', 'retail_commenced_on'):
+                fields.setdefault(key, None)
+        if label == 'estate_app.securitymovement':
+            fields.setdefault('transaction_id', '')
         expected = {field.name for field in MODEL_MAP[label]._meta.fields if not field.primary_key}
         if set(fields) != expected or record['pk'] in ids[label]:
             raise ValidationError('The export has duplicate records or missing/unknown fields.')
@@ -161,9 +182,7 @@ def validate_data(data):
                 obj.full_clean(exclude=excluded,validate_unique=False,validate_constraints=False)
             if isinstance(obj, Bill):
                 if obj.full_month_rent is not None:
-                    from ..estate.billing import holiday_rent
-                    expected = holiday_rent(obj.full_month_rent, obj.year, obj.month,
-                                            obj.holiday_start_date, obj.holiday_end_date)
+                    expected = obj.rent_calculation()
                     if (obj.rent != expected['applicable_rent'] or obj.holiday_closed_days != expected['closed_days']
                             or obj.holiday_waiver != expected['waiver_amount']):
                         raise ValidationError('Holiday dates, original rent and saved waiver amounts do not agree.')

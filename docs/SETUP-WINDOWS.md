@@ -6,7 +6,7 @@ Choose a new folder on an available drive. Keep it separate from any live BillTr
 
 ## 1. Check what you need
 
-You need Python 3.11 or later, Node.js 20 or later, access to the private source repository and the native libraries WeasyPrint uses to create PDFs. Node.js includes the `npm` command used below. The Windows PDF library setup depends on your computer; get technical help if those libraries are missing.
+You need Python 3.11 or later, Node.js 22.22.2+, 24.15+, or 26+, access to the private source repository and the native libraries WeasyPrint uses to create PDFs. Node.js includes the `npm` command used below. The Windows PDF library setup depends on your computer; get technical help if those libraries are missing.
 
 Open **PowerShell** from the Start menu and check:
 

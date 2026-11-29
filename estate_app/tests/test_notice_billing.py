@@ -10,7 +10,7 @@ from django.utils import timezone
 from unittest.mock import patch
 from rest_framework.test import APIClient
 
-from estate_app.models import Allotment, Bill, Payment, Shop, Tenant
+from estate_app.models import Allotment, Bill, Payment, Shop, SystemSettings, Tenant
 
 
 class NoticeArithmeticTests(SimpleTestCase):
@@ -133,6 +133,51 @@ class NoticeBillTests(TestCase):
         self.rate = apps.get_model('estate_app', 'RentRevision').objects.create(original_award=self.term,
             effective_date=dt.date(2026, 11, 1), rate=Decimal('10'), approval_reference='Reviewed accepted rate',
             reason='Explicit rate as of November; previous increases included')
+
+    def test_configured_award_rules_are_used_and_older_awards_keep_their_terms(self):
+        from estate_app.views.invoices.context import notice_note
+
+        settings = SystemSettings.get_settings()
+        settings.notice_payment_days = 9
+        settings.notice_interest_basis_points = 825
+        settings.notice_interest_year_days = 366
+        settings.notice_annual_increase_basis_points = 400
+        settings.notice_annual_increase_month = 12
+        settings.notice_extension_fee_paise = 123450
+        settings.security_rent_months = 2
+        settings.security_rounding_rupees = 50
+        settings.save()
+        from estate_app.estate.billing import rent_schedule
+        from estate_app.estate.security import required_security
+        from estate_app.models import EstateCharge
+        original = self.term
+        new_shop = Shop.objects.create(code='NOTICE-NEW', name='New notice shop', category='utility')
+        self.term = Allotment.objects.create(shop=new_shop, tenant=self.tenant, source_notice='368/2025',
+            award_reference='New award', letter_issued_on=original.letter_issued_on, start_date=original.start_date,
+            end_date=original.end_date, actual_area=100, measurement_reference='Measurement')
+        apps.get_model('estate_app', 'RentRevision').objects.create(original_award=self.term,
+            effective_date=dt.date(2026, 11, 1), rate=Decimal('10'), approval_reference='Accepted',
+            reason='Approved base rate')
+        bill = self.bill()
+        self.assertEqual(bill.due_date, dt.date(2026, 11, 10))
+        self.assertIn('9 calendar days', notice_note(bill))
+        self.assertIn('8.25%', notice_note(bill))
+        self.assertIn('366', notice_note(bill))
+        self.assertEqual(bill.accrued_penalty(dt.date(2026, 11, 20)), Decimal('2.25'))
+        december = rent_schedule(self.term, 2026, 12)
+        self.assertEqual(december['missing_revision_dates'], [dt.date(2026, 12, 1)])
+        self.assertEqual(december['proposed_rate'], Decimal('10.40'))
+        self.assertEqual(required_security(1001, self.term), Decimal('2050'))
+        fee = EstateCharge(allotment=self.term, kind='extension_fee', description='Extension',
+            assessed_on=dt.date(2026, 11, 10), due_date=dt.date(2026, 11, 30),
+            authority_reference='Fee order', net_amount=Decimal('1234.50'), tax_amount=Decimal('0'))
+        fee.clean()
+        self.assertEqual(original.notice_extension_fee, Decimal('1000'))
+        self.assertEqual(original.estate_rule('notice_payment_days'), 7)
+        settings.notice_payment_days = 11
+        settings.save()
+        bill.refresh_from_db()
+        self.assertEqual(bill.notice_deadline, dt.date(2026, 11, 10))
 
     def bill(self, **changes):
         values = dict(tenant=self.tenant, allotment=self.term, billing_category='allotment',

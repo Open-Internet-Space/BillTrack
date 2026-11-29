@@ -12,7 +12,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from PIL import Image
 
-from ..models import Bill, Payment, SystemSettings, Tenant
+from ..models import AccountAccess, Bill, EmailTemplate, Payment, Shop, SystemSettings, Tenant
 
 
 class AdminDataTransferTests(TestCase):
@@ -36,8 +36,8 @@ class AdminDataTransferTests(TestCase):
         self.config.letterhead_name = 'Exported heading'
         self.config.save()
 
-    def export(self):
-        response = self.client.get('/admin/data-transfer/export/')
+    def export(self, package='full'):
+        response = self.client.get('/admin/data-transfer/export/', {'package': package})
         self.assertEqual(response.status_code, 200)
         return json.loads(response.content)
 
@@ -48,7 +48,68 @@ class AdminDataTransferTests(TestCase):
             'mode': mode, 'confirm': 'on' if confirm else '',
             'change_reason': 'Restore reviewed synthetic records',
             'confirmation': preview.context['replacement_plan']['confirmation'] if preview.status_code == 200 else '',
+            'estate_confirmation': preview.context['estate_replacement_plan']['confirmation'] if preview.status_code == 200 else '',
         }, follow=True)
+
+    def test_settings_package_applies_without_replacing_estate_or_accounts(self):
+        package = self.export('settings')
+        self.assertEqual((package['version'], package['package']), (3, 'settings'))
+        self.assertEqual([row['model'] for row in package['records']], ['estate_app.systemsettings'])
+        package['records'][0]['fields']['institute_wait_days'] = 9
+        self.assertContains(self.upload(package), 'supports: apply')
+        self.assertContains(self.upload(package, 'apply', confirm=False), 'Confirm the effect')
+        self.assertContains(self.upload(package, 'apply'), 'Import completed')
+        self.config.refresh_from_db()
+        self.assertEqual(self.config.institute_wait_days, 9)
+        self.assertTrue(Bill.objects.filter(pk=self.bill.pk).exists())
+        self.assertTrue(Payment.objects.filter(pk=self.payment.pk).exists())
+        self.assertTrue(User.objects.get(pk=self.user.pk).is_superuser)
+        backup_url = self.client.get('/admin/data-transfer/').context['backup_url']
+        backup = json.loads(b''.join(self.client.get(backup_url).streaming_content))
+        self.assertEqual(backup['package'], 'settings')
+        self.assertEqual(backup['records'][0]['fields']['institute_wait_days'], 15)
+
+    def test_users_package_omits_credentials_and_keeps_local_access(self):
+        package = self.export('users')
+        admin = next(row for row in package['records'] if row['username'] == self.user.username)
+        self.assertEqual(set(admin), {'username', 'first_name', 'last_name', 'email'})
+        package['records'].append({'username': 'incoming', 'first_name': 'Test', 'last_name': '', 'email': 'new@example.invalid'})
+        self.assertContains(self.upload(package), 'Import completed')
+        user = User.objects.get(username='incoming')
+        self.assertFalse(user.is_active or user.is_staff or user.is_superuser or user.has_usable_password())
+        self.assertEqual(AccountAccess.objects.get(user=user).status, 'pending')
+        self.assertContains(self.upload(package), '0 added')
+        self.assertTrue(User.objects.get(pk=self.user.pk).is_superuser)
+        package['records'][0]['is_superuser'] = True
+        self.assertContains(self.upload(package), 'Invalid fields')
+
+    def test_premises_merge_and_estate_replace_are_scoped(self):
+        shop = Shop.objects.create(code='S-1', name='Test premises', category='utility')
+        premises = self.export('premises')
+        self.assertEqual([row['model'] for row in premises['records']], ['estate_app.shop'])
+        self.assertContains(self.upload(premises), 'Import completed')
+        self.assertTrue(Shop.objects.filter(pk=shop.pk).exists())
+        estate = self.export('estate')
+        self.assertNotIn('estate_app.systemsettings', {row['model'] for row in estate['records']})
+        self.config.letterhead_name = 'Destination branding'
+        self.config.save()
+        self.assertContains(self.upload(estate, 'replace'), 'Import completed')
+        self.config.refresh_from_db()
+        self.assertEqual(self.config.letterhead_name, 'Destination branding')
+        self.assertEqual(Payment.objects.get(pk=self.payment.pk).amount, 25)
+
+    def test_template_package_merges_or_updates_only_templates(self):
+        template = EmailTemplate.objects.create(name='Separate', subject='Old subject', body='Body')
+        data = self.export('configuration')
+        record = next(row for row in data['records'] if row['name'] == 'Separate')
+        record['subject'] = 'New subject'
+        self.assertContains(self.upload(data), 'Import completed')
+        template.refresh_from_db()
+        self.assertEqual(template.subject, 'Old subject')
+        self.assertContains(self.upload(data, 'apply'), 'Import completed')
+        template.refresh_from_db()
+        self.assertEqual(template.subject, 'New subject')
+        self.assertTrue(Bill.objects.filter(pk=self.bill.pk).exists())
 
     def test_replacement_preserves_audit_snapshots_and_requires_reason(self):
         from estate_app.models import ActivityEntry

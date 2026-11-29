@@ -1,7 +1,44 @@
 import { act, sampleBill, fillInput, choose, signedInApp } from "../../test-support/app";
 
+test('a superuser reviews and confirms links using the bill selection', async () => {
+  const reply = data => Promise.resolve({ ok: true, json: async () => data });
+  const bill = { ...sampleBill, billing_policy: 'legacy_receipt', billing_category: 'legacy' };
+  const { container, close } = await signedInApp(url => {
+    if (url.includes('/auth/me/')) return reply({ username: 'reviewer', is_superuser: true });
+    if (url.includes('/auth/')) return reply({ token: 'test-token', user: { username: 'reviewer', is_superuser: true } });
+    if (url === '/api/bills/') return reply([bill, { ...bill, id: 2, invoice_no: 'LINKED', allotment: 9 }]);
+    if (url === '/api/allotments/?tenant=1') return reply([
+      { id: 9, award_reference: '2026 Award', start_date: '2026-01-01', end_date: '2026-12-31' },
+    ]);
+    if (url === '/api/bills/link-selected-preview/') return reply({
+      award: '2026 Award', bills: [{ id: 1, invoice: 'TEST-1', period: '2026-11' }], confirmation: 'preview-token',
+    });
+    if (url === '/api/bills/link-selected-confirm/') return reply({ linked_count: 1 });
+  });
+  const button = text => [...container.querySelectorAll('button')].find(item => item.textContent === text);
+  const payload = url => JSON.parse(global.fetch.mock.calls.find(call => call[0] === url)[1].body);
+  try {
+    await act(async () => button('Bills').click());
+    act(() => choose(container.querySelector('#bill-term-assignment'), 'unlinked'));
+    expect(container.querySelector('tbody').textContent).not.toContain('LINKED');
+    act(() => container.querySelector('tbody input[type="checkbox"]').click());
+    await act(async () => button('Link selected bills (1)').click());
+    const dialog = container.querySelector('dialog');
+    expect(dialog.querySelector('select').value).toBe('9');
+    act(() => fillInput(dialog.querySelector('textarea'), 'Match approved dates'));
+    await act(async () => button('Preview links').click());
+    expect(dialog.textContent).toContain('TEST-1');
+    expect(payload('/api/bills/link-selected-preview/')).toEqual({
+      bill_ids: [1], allotment: 9, reason: 'Match approved dates',
+    });
+    await act(async () => button('Confirm links').click());
+    expect(payload('/api/bills/link-selected-confirm/')).toEqual({ confirmation: 'preview-token' });
+    expect(container.querySelector('dialog')).toBeNull();
+  } finally { close(); }
+});
+
 test("receipt confirmation calculates five days and sends the actual receipt date", async () => {
-  const prompt = jest.spyOn(window, 'prompt').mockReturnValue('Confirm recorded receipt date');
+  const prompt = vi.spyOn(window, 'prompt').mockReturnValue('Confirm recorded receipt date');
   const { container, close } = await signedInApp();
   try {
     const button = text => [...container.querySelectorAll("button")].find(item => item.textContent === text);
@@ -34,12 +71,12 @@ test("pending receipt stays visible in bills but is absent from upcoming due dat
 });
 
 test("individual and selected-bill printing fetch authorized documents", async () => {
-  const popup = { opener: window, closed: false, location: { replace: jest.fn() }, addEventListener: jest.fn(), close: jest.fn() };
-  const open = jest.spyOn(window, "open").mockReturnValue(popup);
+  const popup = { opener: window, closed: false, location: { replace: vi.fn() }, addEventListener: vi.fn(), close: vi.fn() };
+  const open = vi.spyOn(window, "open").mockReturnValue(popup);
   const oldCreate = URL.createObjectURL;
   const oldRevoke = URL.revokeObjectURL;
-  URL.createObjectURL = jest.fn(() => "blob:invoice");
-  URL.revokeObjectURL = jest.fn();
+  URL.createObjectURL = vi.fn(() => "blob:invoice");
+  URL.revokeObjectURL = vi.fn();
   const { container, close } = await signedInApp(url => url.includes('/invoice/')
     ? Promise.resolve({ ok: true, blob: async () => new Blob(['<html>Invoice</html>'], { type: 'text/html' }) }) : null);
   try {
@@ -65,10 +102,10 @@ test('extension demands share the Bills list and use their own print and receipt
     register_label: 'Test Allottee', description: 'Extension for second year', authority_reference: 'FEE-REF',
     balance_due: '900.00', gross_amount: '1000.00', amount_paid: '100.00', status: 'Partial' };
   const reply = data => Promise.resolve({ ok: true, json: async () => data });
-  const popup = { closed: false, location: { replace: jest.fn() }, addEventListener: jest.fn() };
-  const open = jest.spyOn(window, 'open').mockReturnValue(popup);
+  const popup = { closed: false, location: { replace: vi.fn() }, addEventListener: vi.fn() };
+  const open = vi.spyOn(window, 'open').mockReturnValue(popup);
   const oldCreate = URL.createObjectURL;
-  URL.createObjectURL = jest.fn(() => 'blob:extension');
+  URL.createObjectURL = vi.fn(() => 'blob:extension');
   const { container, close } = await signedInApp(url => {
     if (url.endsWith('/estate-charges/?kind=extension_fee')) return reply([fee]);
     if (url.endsWith('/estate-charges/1/demand/')) return Promise.resolve({ ok: true, blob: async () => new Blob(['Demand']) });
@@ -96,8 +133,8 @@ test('extension demands share the Bills list and use their own print and receipt
 });
 
 test.each([true, false])('printing handles blocked windows or failed requests (blocked: %s)', async blocked => {
-  const popup = { opener: window, close: jest.fn() };
-  const open = jest.spyOn(window, 'open').mockReturnValue(blocked ? null : popup);
+  const popup = { opener: window, close: vi.fn() };
+  const open = vi.spyOn(window, 'open').mockReturnValue(blocked ? null : popup);
   const { container, close } = await signedInApp(url => url.includes('/invoice/') ? Promise.resolve({ ok: false, status: 401, json: async () => ({ detail: 'Invalid token.' }) }) : null);
   try {
     await act(async () => [...container.querySelectorAll('button')].find(node => node.textContent === 'Bills').click());
@@ -156,7 +193,7 @@ test('raise bill offers an explicit explained non-shop category when no term is 
 });
 
 test('editing a holiday bill starts from full rent and clearing dates restores the original basis', async () => {
-  const prompt = jest.spyOn(window, 'prompt').mockReturnValue('Correct holiday closure');
+  const prompt = vi.spyOn(window, 'prompt').mockReturnValue('Correct holiday closure');
   const { container, close } = await signedInApp((url, options) => {
     if (url.endsWith('/bills/1/preview/')) return Promise.resolve({ ok: true, json: async () => ({ months: [
       { year: 2026, month: 6, month_name: 'Jun', rent: '3000.00', holiday_closed_days: 0,
@@ -185,7 +222,7 @@ test('editing a holiday bill starts from full rent and clearing dates restores t
 });
 
 test('notice dispatch records India time and previews the seven-day deadline without a legacy receipt date', async () => {
-  const prompt = jest.spyOn(window, 'prompt').mockReturnValue('Record verified email evidence');
+  const prompt = vi.spyOn(window, 'prompt').mockReturnValue('Record verified email evidence');
   const { container, close } = await signedInApp((url, options) => {
     if (url.endsWith('/bills/1/preview/')) return Promise.resolve({ ok: true, json: async () => ({ months: [
       { due_date: '2026-11-08', receipt_status: 'Email Dispatch Confirmed' }] }) });

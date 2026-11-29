@@ -5,29 +5,42 @@
 {% endblock %}
 
 {% block content %}
-<p><strong>Private data:</strong> exports include organisation, bank, tax and invoice settings. Keep exports and backups private; never upload them to a code repository.</p>
 <div id="content-main">
   <div class="module">
-    <h2>Export current data and settings</h2>
-    <p>Version 2 includes allotment register entries, contract and renewal terms, requirements, rates, bills, fees and fines, receipts, security movements, global settings and the letterhead logo. Login accounts, passwords and machine configuration stay on this installation.</p>
-    <p><a class="button" href="{% url 'admin-data-transfer-export' %}">Download export (.json)</a></p>
+    <h2>Export</h2>
+    <table>
+      <caption>BillTrack JSON packages</caption>
+      <thead><tr><th scope="col">Package</th><th scope="col">Contents</th><th scope="col">Download</th></tr></thead>
+      <tbody>
+        {% for key, package in packages.items %}
+          <tr><th scope="row">{{ package.0 }}</th><td>{{ package.1 }}</td>
+            <td><a class="button" href="{% url 'admin-data-transfer-export' %}?package={{ key }}" aria-label="Download {{ package.0 }} as JSON">Download JSON</a></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p>Account passwords, access grants, tokens, machine configuration and mail delivery state are installation-local.</p>
   </div>
   {% if backup_url %}
   <div class="module">
     <h2>Safety backup</h2>
-    <p><a href="{{ backup_url }}">Download the data and settings saved before your last successful import</a>.</p>
+    <p><a href="{{ backup_url }}">Download the package saved before your last successful import</a>.</p>
   </div>
   {% endif %}
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
     <fieldset class="module">
       <h2>Import an exported file</h2>
-      <p>A safety backup is saved before changes. If validation or import fails, the existing database is kept.</p>
-      <p><strong>Replace:</strong> removes current register entries, terms, rates, conditions, billing, charges, receipts, security movements and settings and restores the reviewed file. Accounts and audit history are retained.</p>
-      <details><summary>Review records affected by Replace</summary><ul>{{ replacement_plan.affected|unordered_list }}</ul></details>
+      <p>BillTrack identifies the package from the file. A safety backup is saved before changes. Files up to 25 MB are supported.</p>
+      <ul>
+        <li><strong>Merge:</strong> add missing rows from a complete, estate, premises, users or email template package. Existing rows are kept. Imported users start inactive and require local account setup.</li>
+        <li><strong>Apply:</strong> update the application settings or add and update email templates by name. Unlisted templates are kept.</li>
+        <li><strong>Replace:</strong> remove current business records and restore the file. A complete backup also replaces application settings. An estate package keeps the local settings.</li>
+      </ul>
+      <details><summary>Replace all data and settings with a complete backup</summary><ul>{{ replacement_plan.affected|unordered_list }}</ul></details>
+      <details><summary>Replace estate and billing records only</summary><ul>{{ estate_replacement_plan.affected|unordered_list }}</ul></details>
       <input type="hidden" name="confirmation" value="{{ replacement_plan.confirmation }}">
-      <p><strong>Merge:</strong> adds missing records and keeps existing records and settings. Estate identities match by UUID; bills match their allottee, term and month/year. Ownership, invoice, overlap, balance or settlement conflicts stop the import. Security applications must retain their paired movements and payments.</p>
-      <p>Version 1 imports are legacy billing records only. Version 2 contains the complete estate graph. Attribution matches local usernames; missing optional users are left blank, while required financial attribution must resolve locally. Files up to 25 MB are supported.</p>
+      <input type="hidden" name="estate_confirmation" value="{{ estate_replacement_plan.confirmation }}">
+      <p>Financial attribution matches local usernames. Import users first when the estate file requires an account that is missing here.</p>
       {{ form.non_field_errors }}
       <div class="form-row">{{ form.change_reason.errors }}{{ form.change_reason.label_tag }} {{ form.change_reason }}</div>
       <div class="form-row">{{ form.file.errors }}{{ form.file.label_tag }} {{ form.file }}</div>
@@ -37,7 +50,7 @@
       </fieldset>
       <div class="form-row">{{ form.confirm.errors }}{{ form.confirm }} {{ form.confirm.label_tag }}</div>
     </fieldset>
-    <div class="submit-row"><input type="submit" value="Import data and settings"></div>
+    <div class="submit-row"><input type="submit" value="Import package"></div>
   </form>
 </div>
 {% endblock %}

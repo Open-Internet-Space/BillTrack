@@ -37,6 +37,7 @@ class SecurityMovement(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
     effective_date = models.DateField()
     reference = models.CharField(max_length=250)
+    transaction_id = models.CharField(max_length=250, blank=True, default='')
     reason = models.TextField()
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='security_movements')
     operation_id = models.UUIDField(null=True, blank=True, unique=True, editable=False)

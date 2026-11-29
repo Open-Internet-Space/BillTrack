@@ -32,8 +32,8 @@ test('dashboard estate attention opens the specific allotment and its handover e
 });
 
 test('deleting from term history previews and removes only the selected term', async () => {
-  const preview = jest.spyOn(window, 'confirm').mockReturnValue(true);
-  const reason = jest.spyOn(window, 'prompt').mockReturnValue('Term entered in error');
+  const preview = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const reason = vi.spyOn(window, 'prompt').mockReturnValue('Term entered in error');
   const other = { ...terms[0], id: 12, award_reference: 'Retained term' };
   let removed = false;
   const { container, close } = await signedInApp((url, options) => {

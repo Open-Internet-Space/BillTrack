@@ -8,11 +8,11 @@ test('downloads require a successful preview and are invalidated by filter chang
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
-  const api = { get: jest.fn(async () => ({ title: 'Pending bills', count: 11,
+  const api = { get: vi.fn(async () => ({ title: 'Pending bills', count: 11,
     columns: [{ key: 'vendor', label: 'Vendor' }, { key: 'balance', label: 'Principal due', numeric: true }],
     rows: Array.from({ length: 11 }, (_, index) => ({ vendor: `Vendor ${index}`, balance: '70.00' })),
     totals: { balance: '770.00' }, snapshot: 'reviewed-snapshot', notes: [], filters: 'Through 31 January 2026', generated_at: '2026-01-31 12:00 IST' })),
-    download: jest.fn(async () => {}) };
+    download: vi.fn(async () => {}) };
   const button = label => [...container.querySelectorAll('button')].find(node => node.textContent === label);
   try {
     act(() => root.render(<Reports api={api} tenants={[]} />));
@@ -51,7 +51,7 @@ test('downloads require a successful preview and are invalidated by filter chang
 test('failed previews show an error and keep downloads disabled', async () => {
   const container = document.createElement('div');
   const root = createRoot(container);
-  const api = { get: jest.fn(async () => { throw new Error('Report could not load'); }) };
+  const api = { get: vi.fn(async () => { throw new Error('Report could not load'); }) };
   try {
     act(() => root.render(<Reports api={api} tenants={[]} />));
     await act(async () => container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));

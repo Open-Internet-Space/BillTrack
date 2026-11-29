@@ -36,7 +36,10 @@ class TenantViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
         if not isinstance(unavailable, list) or any(
                 not isinstance(field, str) or field not in self.contract_essentials for field in unavailable):
             raise ValidationError({'contract': 'Choose valid fields to mark Not Available.'})
-        if unavailable:
+        in_progress = data.pop('in_progress', False)
+        if type(in_progress) is not bool:
+            raise ValidationError({'contract': 'Choose whether this contract is saved as a draft.'})
+        if unavailable or in_progress:
             if term_id is not None:
                 raise ValidationError({'contract': 'Keep the recorded evidence on an existing term.'})
             draft = AllotmentSerializer(data={}, partial=True, context=self.get_serializer_context())
@@ -44,8 +47,15 @@ class TenantViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
             values = {key: value for key, value in data.items() if key in draft.fields
                       and not draft.fields[key].read_only and key not in unavailable
                       and key not in ('tenant', 'shop', 'renewal_of') and value not in ('', None)}
+            if 'deposit_voucher' in values:
+                voucher = values['deposit_voucher']
+                if not isinstance(voucher, dict):
+                    raise ValidationError({'contract': 'Supply the receipt details as an object.'})
+                values['deposit_voucher'] = {key: value for key, value in voucher.items() if value not in ('', None)}
             draft.to_internal_value(values)
             tenant.contract_draft = {'fields': values, 'unavailable': sorted(set(unavailable))}
+            if in_progress:
+                tenant.contract_draft['in_progress'] = True
             tenant.save(update_fields=['contract_draft', 'updated_at'])
             return
         term = None
@@ -60,6 +70,7 @@ class TenantViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
         if not contract.is_valid():
             raise ValidationError({'contract': contract.errors})
         contract.save()
+        tenant._has_term_history = True
         if term is None and tenant.contract_draft:
             tenant.contract_draft = {}
             tenant.save(update_fields=['contract_draft', 'updated_at'])
