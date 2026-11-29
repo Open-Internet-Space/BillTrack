@@ -69,3 +69,6 @@ billtrack-before-import-*.json
 *.tar
 *.tar.gz
 /frontend/src/features/knowledge/guide-content.generated.json
+
+# Local AI-agent planning notes
+/docs/superpowers/
