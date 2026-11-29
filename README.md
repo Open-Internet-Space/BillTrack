@@ -10,6 +10,11 @@ Every bill. Every payment. In view.
 
 An [Open Internet](https://www.anopeninternet.eu.org/) Project, developed independently as a personal project for billing and estate management.
 
+## Releases
+
+- **Stable release** — [BillTrack v2.0.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.0.0).
+- **Prerelease** — [BillTrack v2.1.0-rc.1](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0-rc.1) includes Django 5.2 LTS and the latest estate workflows. Follow its [upgrade guide](https://github.com/Open-Internet-Space/BillTrack/blob/v2.1.0-rc.1/docs/UPGRADE-V2.1.md) to try it in a separate installation.
+
 ## Deployment scope
 
 BillTrack v2.0.0 is intended for local or access-controlled private installations. Keep the live application, database, uploaded files, credentials, logs, exports, and backups private.
