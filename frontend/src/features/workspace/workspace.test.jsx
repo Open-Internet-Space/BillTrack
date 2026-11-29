@@ -147,7 +147,7 @@ test("navigation reuses loaded records and refreshes them after a payment save",
 
 test("cached records expire and dashboard visits refresh payment history", async () => {
   const now = Date.now();
-  const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
   const { container, close } = await signedInApp();
   const button = text => [...container.querySelectorAll("button")].find(item => item.textContent === text);
   const calls = path => global.fetch.mock.calls.filter(([url, options]) => url === `/api/${path}/` && !options?.method).length;

@@ -4,7 +4,7 @@ import ErrorBoundary from "./ErrorBoundary";
 
 test('a crashed screen offers an accessible reload warning without exposing the exception', () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const container = document.createElement('div');
   const root = createRoot(container);
   const Broken = () => { throw new Error('private-component-details'); };

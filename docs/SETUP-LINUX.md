@@ -4,9 +4,9 @@ These instructions create a **new installation with an empty database**. They do
 
 ## 1. Prepare the computer and folder
 
-You need Python 3.11 or later, Node.js 20 or later with npm, and the Pango/font libraries WeasyPrint needs to create PDFs. Package names depend on your Linux distribution; ask your administrator to install them if needed.
+You need Python 3.11 or later, Node.js 22.22.2+, 24.15+, or 26+ with npm, and the Pango/font libraries WeasyPrint needs to create PDFs. Package names depend on your Linux distribution; ask your administrator to install them if needed.
 
-Download and extract the private repository into a new folder, or clone it. Open a terminal in the folder containing `manage.py`. Use a separate folder, database, uploads and settings for testing; do not use office files.
+Download and extract the [BillTrack v2.1.0 source archive](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0), or clone the repository and check out that tag in a new folder. Open a terminal in the folder containing `manage.py`. Use a separate folder, database, uploads and settings for testing; do not use office files.
 
 ## 2. Install the Python packages
 
@@ -15,7 +15,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-The `.venv` folder holds Python packages for this copy. If either command fails, resolve the error before continuing.
+The `.venv` folder holds the release’s pinned Python packages, including Django 5.2.19 LTS. Do not upgrade Django independently. If either command fails, resolve the error before continuing.
 
 ## 3. Create private settings
 

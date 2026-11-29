@@ -155,7 +155,7 @@ export function BillForm({ tenants, initialTenant, initialAllotment, onSave, onC
         <div><label htmlFor="billform-holiday-start">Holiday start date</label><input className="inp" id="billform-holiday-start" type="date" value={form.holiday_start_date} onChange={e => set('holiday_start_date', e.target.value)} /></div>
         <div><label htmlFor="billform-holiday-end">Holiday end date</label><input className="inp" id="billform-holiday-end" type="date" value={form.holiday_end_date} onChange={e => set('holiday_end_date', e.target.value)} /></div>
         <div style={{ gridColumn: '1/-1' }}><label htmlFor="billform-notes">{form.billing_category === 'other' ? 'Reason for other monthly charge (required)' : 'Notes'}</label><textarea className="inp" id="billform-notes" value={form.notes} onChange={e => set('notes', e.target.value)} /></div>
-        <p style={{ gridColumn: "1/-1", fontSize: 12, color: "#8b949e", marginTop: 8 }}>{notice ? 'Payment is due seven calendar days after raising. Late interest waits for confirmed email dispatch and the deadline. A draft has no finalized debt.' : 'The bill stays Pending Receipt with no late-payment penalty until receipt is confirmed through mail.'}</p>
+        <p style={{ gridColumn: "1/-1", fontSize: 12, color: "#8b949e", marginTop: 8 }}>{notice ? `Payment is due ${selectedTerm.notice_payment_days ?? 7} calendar days after raising. Late interest waits for confirmed email dispatch and the deadline. A draft has no finalized debt.` : 'The bill stays Pending Receipt with no late-payment penalty until receipt is confirmed through mail.'}</p>
         {monthCount > 0 && (
           <div style={{ gridColumn: "1/-1", border: "1px solid #30363d", borderRadius: 8, overflow: "hidden" }}>
             <div className="bill-electric-row bill-electric-heading" style={{ padding: "9px 12px", background: "#0d1117", color: "#8b949e", fontFamily: "'JetBrains Mono',monospace", fontSize: 11, textTransform: "uppercase" }}>
@@ -206,6 +206,9 @@ export function BillPreviewTable({ months, editing = false }) {
         <td>{row.holiday_closed_days} / {row.days_in_month}</td><td>{formatCurrency(row.holiday_waiver)}</td>
         <td>{formatCurrency(row.rent)}</td><td>{formatCurrency(row.gst_on_rent)}</td><td>{formatCurrency(row.total_amount)}</td>
         <td>{editing ? 'Update' : row.already_exists ? 'Already billed · skipped' : 'Create'}</td></tr>
+        {row.billable_days < row.days_in_month && <tr><td colSpan={8} className="bill-preview-evidence">
+          Billing starts {row.billing_start} · {row.billable_days} of {row.days_in_month} days before holiday waivers
+        </td></tr>}
         {row.billing_policy === 'notices_368_369' && <tr><td colSpan={8} className="bill-preview-evidence">
           {row.rate_snapshot ? row.area_snapshot
             ? `Rate ${row.rate_snapshot}/sq ft · area ${row.area_snapshot} · ${row.rent_revision_reference}`

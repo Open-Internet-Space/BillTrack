@@ -22,7 +22,7 @@ export function TenantStatusForm({ tenant, onSave, onClose }) {
   </form>;
 }
 
-export function TenantForm({ tenant, premisesEnabled, additionalDetails, onOpenRentRates, onSave, onClose }) {
+export function TenantForm({ tenant, premisesEnabled, additionalDetails, estateRules, onOpenRentRates, onSave, onClose }) {
   const [form, setForm] = useState({
     name: tenant?.name || "",
     allotment_description: tenant?.allotment_description || "",
@@ -44,7 +44,7 @@ export function TenantForm({ tenant, premisesEnabled, additionalDetails, onOpenR
   const [history, setHistory] = useState({ loading: Boolean(tenant), error: "", rows: [] });
   const [profileDirty, setProfileDirty] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [includeContract, setIncludeContract] = useState(Boolean(tenant?.contract_draft?.unavailable?.length));
+  const [includeContract, setIncludeContract] = useState(Boolean(tenant?.contract_draft?.in_progress || tenant?.contract_draft?.unavailable?.length));
   useEffect(() => {
     if (!tenant) return;
     let active = true;
@@ -58,7 +58,7 @@ export function TenantForm({ tenant, premisesEnabled, additionalDetails, onOpenR
   }, [tenant, retry]);
   const current = history.rows.filter(term => term.status === "current");
   const candidates = current.length ? current : history.rows.filter(term => term.status === "future");
-  const draft = tenant?.contract_draft?.unavailable?.length ? tenant.contract_draft : null;
+  const draft = tenant?.contract_draft?.in_progress || tenant?.contract_draft?.unavailable?.length ? tenant.contract_draft : null;
   const contract = !draft && candidates.length === 1 ? candidates[0] : null;
   const canAddContract = tenant?.active !== false && (draft || candidates.length === 0) && !history.loading && !history.error;
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
@@ -75,7 +75,7 @@ export function TenantForm({ tenant, premisesEnabled, additionalDetails, onOpenR
   </div>;
 
   return (
-    <AllotmentForm key={contract?.id || "new"} tenant={tenant?.id} term={contract} draft={draft} premisesEnabled={premisesEnabled} additionalDetails={additionalDetails}
+    <AllotmentForm key={contract?.id || "new"} tenant={tenant?.id} term={contract} draft={draft} premisesEnabled={premisesEnabled} additionalDetails={additionalDetails} estateRules={estateRules}
       contractEnabled={Boolean(contract) || (canAddContract && includeContract)} onClose={onClose} onEdit={() => setProfileDirty(true)}
       onSave={details => onSave(details ? { ...form, contract: details } : form)} register={<>
       <h2 id="modal-title" style={{ fontSize: 24, fontWeight: 700, marginBottom: 20, paddingBottom: 14, borderBottom: "1px solid #21262d" }}>{tenant ? "Edit Allotment" : "Add Allotment"}</h2>
@@ -103,7 +103,7 @@ export function TenantForm({ tenant, premisesEnabled, additionalDetails, onOpenR
         {history.loading && <p role="status">Loading contract details…</p>}
         {history.error && <div role="alert">{history.error} <button type="button" className="btn-ghost"
           onClick={() => setRetry(value => value + 1)}>Retry contract details</button></div>}
-        {draft && <p role="status">Contract incomplete. Record the missing details when available.</p>}
+        {draft && <p role="status">Allotment in progress. Continue recording documents as they arrive.</p>}
         {!draft && candidates.length > 1 && <p>Open View term history to choose the contract you want to edit.</p>}
         {canAddContract && <label className="estate-checkbox">
           <input type="checkbox" checked={includeContract} onChange={event => setIncludeContract(event.target.checked)} /> Include contract details

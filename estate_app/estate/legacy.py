@@ -94,7 +94,7 @@ def prepare_review(bill, raw):
         for key in ('raised_date', 'email_dispatched_at', 'dispatch_sender', 'dispatch_recipient',
                     'dispatch_message_reference', 'rent_override_reason', 'rate_exception_reference'):
             setattr(bill, key, data[key])
-        bill.due_date = bill.raised_date + dt.timedelta(days=7)
+        bill.due_date = bill.notice_deadline
         if any(not bill.raised_date <= p.payment_date <= timezone.localdate() for p in bill.payments.all()):
             raise ValidationError('A retained receipt falls outside the proposed invoice dates.')
         if bill.full_month_rent is None:
@@ -159,3 +159,41 @@ def legacy_confirm(pk, confirmation, user, source):
         if token['data']['action'] == 'convert':
             bill.update_status()
     return {'already_applied': False}
+
+def bulk_link_preview(raw, user):
+    if not user.is_superuser:
+        raise PermissionDenied
+    ids = raw.get('bill_ids') if hasattr(raw, 'get') else None
+    if (not isinstance(ids, list) or not ids or
+            any(type(pk) is not int or pk < 1 for pk in ids) or len(ids) != len(set(ids))):
+        raise ValidationError('Select distinct historical bills to link.')
+    bills = list(Bill.objects.filter(pk__in=ids, allotment__isnull=True,
+        billing_category='legacy', billing_policy='legacy_receipt')
+        .select_related('tenant').prefetch_related('payments').order_by('year', 'month'))
+    if len(bills) != len(ids) or len({bill.tenant_id for bill in bills}) != 1:
+        raise ValidationError('Select unlinked historical bills for one allottee.')
+    if len({(bill.year, bill.month) for bill in bills}) != len(bills):
+        raise ValidationError('Select only one bill per month for this term.')
+    params = {'action': 'link', 'allotment': raw.get('allotment'), 'reason': raw.get('reason')}
+    reviews = [(bill.pk, legacy_preview(bill, params, user)) for bill in bills]
+    token = signing.dumps({'actor': user.pk,
+        'links': [(pk, review['confirmation']) for pk, review in reviews]},
+        salt='estate-bulk-link', compress=True)
+    return {'award': reviews[0][1]['after']['award'],
+            'bills': [{'id': pk, 'invoice': review['before']['invoice'], 'period': review['before']['period']}
+                      for pk, review in reviews],
+            'confirmation': token}
+
+
+@transaction.atomic
+def bulk_link_confirm(confirmation, user):
+    if not user.is_superuser:
+        raise PermissionDenied
+    try:
+        batch = signing.loads(confirmation, salt='estate-bulk-link', max_age=600)
+    except (signing.BadSignature, TypeError, ValueError) as error:
+        raise ValidationError('This preview expired or is invalid. Review the selection again.') from error
+    if batch['actor'] != user.pk:
+        raise PermissionDenied
+    results = [legacy_confirm(pk, token, user, 'api') for pk, token in batch['links']]
+    return {'linked_count': sum(not result['already_applied'] for result in results)}

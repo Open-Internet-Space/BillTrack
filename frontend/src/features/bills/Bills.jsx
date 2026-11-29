@@ -1,6 +1,7 @@
 import { allotteeLabel } from "../../shared/format.js";
 import { BillFilters } from "./BillFilters";
 import { BillTable } from "./BillTable";
+import { BulkBillLinkForm } from "./BulkBillLinkForm";
 import { useState, useEffect, useMemo } from "react";
 import { usePagination } from "../../Pagination";
 import { matchesSearch } from "../../Filters";
@@ -10,6 +11,8 @@ import { openPrintDocument } from "../../shared/printDocument";
 
 const periodOrder = (a, b) => b.year - a.year || b.month - a.month;
 const assessmentMonth = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
+const isLinkable = bill => !bill.allotment
+  && bill.billing_category === 'legacy' && bill.billing_policy === 'legacy_receipt';
 
 export function Bills({ user, bills, tenants, setBills, setModal, refresh, revision, showToast, onOpenDraft, onOpenEstate, initialContext }) {
   const billRows = useMemo(() => Array.isArray(bills) ? bills : [], [bills]);
@@ -37,6 +40,7 @@ export function Bills({ user, bills, tenants, setBills, setModal, refresh, revis
   const [refreshing, setRefreshing] = useState(false);
   const [filters, setFilters] = useState({ tenant: String(initialContext?.tenant || "all"), status: "all", receipt: "all", search: "", type: "all", year: "all", month: "all", billId: initialContext?.billId || null, allotment: initialContext?.allotment || null, registerLabel: initialContext?.registerLabel || '' });
   const [selectedBillIds, setSelectedBillIds] = useState([]);
+  const [linkSelection, setLinkSelection] = useState(null);
   const tenantOptions = useMemo(() => {
     const map = new Map(tenants.map(t => [String(t.id), allotteeLabel(t)]));
     rows.forEach(b => {
@@ -63,6 +67,7 @@ export function Bills({ user, bills, tenants, setBills, setModal, refresh, revis
       if (filters.allotment && ![b.allotment, b.charge?.renewal_term].some(id => String(id) === String(filters.allotment))) return false;
       if (filters.tenant !== "all" && String(b.tenant) !== filters.tenant) return false;
       if (filters.status !== "all" && b.status !== filters.status) return false;
+      if (filters.assignment === 'unlinked' && !isLinkable(b)) return false;
       if (filters.receipt !== "all" && (b.charge || Boolean(b.billing_policy === 'notices_368_369' ? b.email_dispatched_at : b.issue_date) !== (filters.receipt === "confirmed"))) return false;
       if (filters.year !== "all" && String(b.year) !== filters.year) return false;
       if (filters.month !== "all" && String(b.month) !== filters.month) return false;
@@ -72,6 +77,9 @@ export function Bills({ user, bills, tenants, setBills, setModal, refresh, revis
   const changeFilter = (field, value) => setFilters(previous => ({ ...previous, [field]: value, billId: null,
     ...(field === 'tenant' ? { allotment: null, registerLabel: '' } : {}) }));
   const selectedSet = useMemo(() => new Set(selectedBillIds), [selectedBillIds]);
+  const selectedForLink = billRows.filter(bill => selectedSet.has(bill.id));
+  const canLinkSelection = selectedForLink.length > 0 && selectedForLink.length === selectedBillIds.length
+    && selectedForLink.every(bill => bill.tenant === selectedForLink[0].tenant && isLinkable(bill));
   const pagination = usePagination(filteredBillRows);
   const { pageSize, setPage, pageRows } = pagination;
   const selectablePageRows = pageRows.filter(b => !b.charge);
@@ -165,6 +173,9 @@ export function Bills({ user, bills, tenants, setBills, setModal, refresh, revis
           >
             Print Selected ({selectedBillIds.length})
           </button>
+          {user.is_superuser && <button type="button" className="btn-ghost" disabled={!canLinkSelection}
+            title="Select unlinked historical bills for one allottee"
+            onClick={() => setLinkSelection(selectedForLink)}>Link selected bills ({selectedBillIds.length})</button>}
           <button className="btn-primary" onClick={() => setModal({ type: "addBill", tenant: filters.tenant !== "all" ? filters.tenant : undefined, allotment: filters.allotment })}>+ Raise Bill</button>
         </div>
       </div>
@@ -174,6 +185,12 @@ export function Bills({ user, bills, tenants, setBills, setModal, refresh, revis
       <BillTable user={user} allSelected={allSelected} toggleAllBills={toggleAllBills} canSelectAll={selectablePageRows.length > 0} pageRows={pageRows} selectedSet={selectedSet} toggleBillSelection={toggleBillSelection} openInvoice={openInvoice} setModal={setModal} deleteBill={deleteBill}
         openDemand={charge => openPrintDocument(`/estate-charges/${charge.id}/demand/`, showToast, 'extension fee demand')}
         openCharge={charge => onOpenEstate({ tenant: charge.tenant, allotment: charge.allotment, charge: charge.id })} />
+      {linkSelection && <BulkBillLinkForm bills={linkSelection} onClose={() => setLinkSelection(null)} onLinked={count => {
+        setLinkSelection(null);
+        setSelectedBillIds([]);
+        refresh?.();
+        showToast?.(count ? `Linked ${count} ${count === 1 ? 'bill' : 'bills'}` : 'Selected bills were already linked');
+      }} />}
     </div>
   );
 }

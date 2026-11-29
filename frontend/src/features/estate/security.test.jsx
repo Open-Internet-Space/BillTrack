@@ -22,8 +22,8 @@ test('staff record actual deposit receipts against the original award and cannot
 
 test('security confirmation requires the reviewed values and changing them invalidates it',async()=>{
   global.IS_REACT_ACT_ENVIRONMENT=true;
-  const post=jest.spyOn(API,'post').mockResolvedValue({before:account,after:{...account,required_amount:'5400.00'},confirmation:'signed-security'});
-  const container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container);const save=jest.fn();
+  const post=vi.spyOn(API,'post').mockResolvedValue({before:account,after:{...account,required_amount:'5400.00'},confirmation:'signed-security'});
+  const container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container);const save=vi.fn();
   try{
     await act(async()=>root.render(<SecurityDecisionForm account={account} action="requirement" chain={[]} bills={[]} onSave={save} onClose={()=>{}} />));
     expect(container.querySelector('#security-timing').value).toBe('');
@@ -45,7 +45,7 @@ test('security confirmation requires the reviewed values and changing them inval
 
 test('bill applications load current eligible bills even when the main bill list was not visited',async()=>{
   global.IS_REACT_ACT_ENVIRONMENT=true;
-  const get=jest.spyOn(API,'getAll').mockResolvedValue([{id:8,allotment:11,shop_code:'A101',invoice_no:'CURRENT-8',balance_due:'400',penalty:'0'}]);
+  const get=vi.spyOn(API,'getAll').mockResolvedValue([{id:8,allotment:11,shop_code:'A101',invoice_no:'CURRENT-8',balance_due:'400',penalty:'0'}]);
   const container=document.createElement('div');document.body.appendChild(container);const root=createRoot(container);
   try{
     await act(async()=>root.render(<SecurityDecisionForm account={account} action="apply_bill" chain={[{id:11}]} bills={[]} onSave={()=>{}} onClose={()=>{}} />));

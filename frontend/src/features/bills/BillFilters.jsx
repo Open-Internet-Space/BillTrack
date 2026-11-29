@@ -47,6 +47,12 @@ export function BillFilters({ filters, billRows, setFilters, changeFilter, types
               <option value="confirmed">Confirmed email / receipt</option>
             </select>
           </div>
+          <label htmlFor="bill-term-assignment">Term assignment
+            <select id="bill-term-assignment" className="inp" value={filters.assignment || 'all'} onChange={e => changeFilter('assignment', e.target.value)}>
+              <option value="all">All assignments</option>
+              <option value="unlinked">Unlinked historical bills</option>
+            </select>
+          </label>
           <button className="btn-ghost" style={{ padding: "9px 14px", fontSize: 12 }} onClick={() => setFilters({ tenant: "all", status: "all", receipt: "all", search: "", type: "all", year: "all", month: "all" })}>
             Reset
           </button>

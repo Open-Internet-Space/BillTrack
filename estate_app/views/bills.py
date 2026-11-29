@@ -14,23 +14,22 @@ from rest_framework.response import Response
 from ..models import Bill, SystemSettings
 from ..activity.api import AuditedViewSetMixin
 from ..serializers import BillListSerializer, BillRangeSerializer, BillSerializer
-from ..estate.billing import annual_revisions, holiday_rent
-from ..estate.legacy import legacy_preview, legacy_confirm
+from ..estate.billing import annual_revisions
+from ..estate.legacy import bulk_link_confirm, bulk_link_preview, legacy_preview, legacy_confirm
 
 
 def preview_month(bill, settings, existing=False, recalculate_tax=True):
-    waiver = holiday_rent(bill.full_month_rent if bill.full_month_rent is not None else bill.rent,
-                          bill.year, bill.month, bill.holiday_start_date, bill.holiday_end_date)
+    waiver = bill.rent_calculation(basis=bill.full_month_rent if bill.full_month_rent is not None else bill.rent)
     if recalculate_tax:
         bill.gst_on_rent, bill.cgst_on_rent, bill.sgst_on_rent, bill.igst_on_rent = bill.calculate_gst(settings)
     due_date = bill.due_date
     warnings = []
     if bill.billing_policy == 'notices_368_369':
-        due_date = bill.raised_date + datetime.timedelta(days=7) if bill.raised_date else None
+        due_date = bill.notice_deadline
         if bill.rent_revision_id:
             through = datetime.date(bill.year, bill.month, calendar.monthrange(bill.year, bill.month)[1])
-            warnings = [f"April revision needs approval: {item['effective_date'].isoformat()}"
-                        for item in annual_revisions(bill.rate_snapshot, bill.rent_revision.effective_date, through, flat=bill.area_snapshot is None)]
+            warnings = [f"Scheduled rent revision needs approval: {item['effective_date'].isoformat()}"
+                        for item in annual_revisions(bill.rate_snapshot, bill.rent_revision.effective_date, through, flat=bill.area_snapshot is None, **bill.allotment.notice_rent_rule)]
         else:
             warnings = ['Accepted rate schedule is not recorded.']
     bill.due_date = due_date
@@ -52,6 +51,8 @@ def preview_month(bill, settings, existing=False, recalculate_tax=True):
         'rate_warnings': warnings,
         'year': bill.year, 'month': bill.month, 'month_name': calendar.month_abbr[bill.month],
         'days_in_month': waiver['days_in_month'], 'holiday_closed_days': waiver['closed_days'],
+        'billable_days': waiver.get('billable_days', waiver['days_in_month']),
+        'billing_start': bill.billing_start_snapshot,
         'holiday_waiver': f"{waiver['waiver_amount']:.2f}",
         **{key: f'{getattr(bill, key):.2f}' if getattr(bill, key) is not None else None
            for key in ('full_month_rent', 'rent', 'electric', 'water', 'gst_on_rent',
@@ -93,6 +94,15 @@ class BillViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='legacy-confirm')
     def confirm_legacy(self, request, pk=None):
         return Response(legacy_confirm(pk, request.data.get('confirmation', ''), request.user, 'api'))
+
+    @action(detail=False, methods=['post'], url_path='link-selected-preview')
+    def preview_link_selected(self, request):
+        return Response(bulk_link_preview(request.data, request.user))
+
+    @action(detail=False, methods=['post'], url_path='link-selected-confirm')
+    def confirm_link_selected(self, request):
+        confirmation = request.data.get('confirmation', '') if hasattr(request.data, 'get') else ''
+        return Response(bulk_link_confirm(confirmation, request.user))
 
     @action(detail=False, methods=['post'])
     def preview(self, request):

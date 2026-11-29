@@ -49,6 +49,7 @@ def validate_graph(objects):
         chain=term._lineage()
         require(len(chain)<=3,'An award permits only two extensions.')
         term.validate_rent_basis()
+        term.validate_document_dates()
         require(term.end_date>=term.start_date,'Invalid allotment dates.')
         require(term.start_date>=term.letter_issued_on or term.exception_reference.strip(),'An earlier term start requires approved authority.')
         require(not term.exception_reason.strip() or term.exception_reference.strip(),'A date exception reason requires an approval reference.')
@@ -84,7 +85,7 @@ def validate_graph(objects):
         require(term.end_date<=maximum or term.exception_reference.strip(),'A longer term needs its approved exception.')
         if term.security_required_amount is not None:
             require(not term.renewal_of_id and term.security_initial_rent is not None and
-                term.security_required_amount>=required_security(term.security_initial_rent),'Invalid original-award security requirement.')
+                term.security_required_amount>=required_security(term.security_initial_rent, term),'Invalid original-award security requirement.')
             require(term.security_due_date and term.security_requirement_reference.strip() and term.security_requirement_reason.strip(),
                     'Security requirements need their original deadline, approval and basis.')
             validate_security_timing(term)
@@ -127,7 +128,7 @@ def validate_graph(objects):
             require(current.effective_date>previous.effective_date,'Duplicate rate effective date.')
             if not notice:
                 continue
-            revisions=annual_revisions(previous.rate,previous.effective_date,current.effective_date, flat=current.original_award.rent_basis=='flat')
+            revisions=annual_revisions(previous.rate,previous.effective_date,current.effective_date, flat=current.original_award.rent_basis=='flat', **current.original_award.notice_rent_rule)
             require(current.exception_reference.strip() or len(revisions)==1 and
                 revisions[0]['effective_date']==current.effective_date and revisions[0]['rate']==current.rate,'Invalid annual rate progression.')
 
@@ -148,7 +149,7 @@ def validate_graph(objects):
         if bill.billing_policy=='notices_368_369':
             require(bill.allotment_id and bill.allotment.notice_governed and not bill.issue_date,'Invalid notice-policy linkage or legacy receipt date.')
             require(not bill.raised_date or bill.raised_date<=today,'Invoice raising cannot be future-dated.')
-            require(bill.due_date==(bill.raised_date+dt.timedelta(days=7) if bill.raised_date else None),'Notice invoice deadline differs from raising plus seven days.')
+            require(bill.due_date==bill.notice_deadline,'Notice invoice deadline differs from the saved notice rule.')
             if bill.email_dispatched_at:
                 require(not timezone.is_naive(bill.email_dispatched_at) and bill.email_dispatched_at<=timezone.now()
                     and bill.raised_date and bill.dispatch_day>=bill.raised_date and bill.dispatch_sender_id
@@ -183,14 +184,14 @@ def validate_graph(objects):
         if charge.kind=='extension_fee':
             require(charge.allotment_id not in fees and charge.allotment.extension_number<2,'Duplicate or excess extension fee.')
             fees.add(charge.allotment_id)
-            require(not charge.allotment.notice_governed or charge.net_amount==1000,'Notified extension fee differs from 1000 net.')
+            require(not charge.allotment.notice_governed or charge.net_amount==charge.allotment.notice_extension_fee,'Notified extension fee differs from the saved award rule.')
         if charge.renewal_term_id:
             require(charge.kind=='extension_fee' and charge.renewal_term.renewal_of_id==charge.allotment_id,'Fee links to the wrong renewal.')
     for term in terms:
         if term.renewal_of_id and term.renewal_of.notice_governed:
             fee = next((charge for charge in charges.values() if charge.renewal_term_id == term.pk), None)
             require(fee is not None and fee.allotment_id == term.renewal_of_id and fee.kind == 'extension_fee'
-                    and fee.net_amount == 1000, 'A notice-governed renewal requires its linked 1000 extension fee.')
+                    and fee.net_amount == term.renewal_of.notice_extension_fee, 'A notice-governed renewal requires the matching linked extension fee.')
     movements={row.operation_id:row for row in grouped[SecurityMovement] if row.operation_id}
     histories=defaultdict(list);applications={}
     for movement in grouped[SecurityMovement]:

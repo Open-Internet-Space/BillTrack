@@ -6,7 +6,7 @@ import { formatDate } from '../../shared/format';
 export const attentionLabel = {
   ending: 'Allotment ending', expired_unvacated: 'Expired — handover pending',
   handover_unknown: 'Expired — possession not confirmed', requirement: 'Document or compliance action',
-  revision_due: 'Review accepted rate / April revision',
+  revision_due: 'Review accepted rate / annual revision',
   charge_due: 'One-off charge overdue',
   vacation_overdue: 'Vacation deadline passed', bill_due: 'Bill balance overdue',
   renewal_review: 'Review extension and fee', legacy_review: 'Review historical bill assignment',
@@ -15,7 +15,7 @@ export const attentionLabel = {
   availability_unknown: 'Confirm premises availability',
 };
 
-export function EstateAttention({ onOpen, onOpenBills, refreshKey, premisesEnabled }) {
+export function EstateAttention({ onOpen, onOpenBills, refreshKey, premisesEnabled, expiryDays = 90 }) {
   const [state, setState] = useState({ loading: true, error: '', rows: [] });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -31,7 +31,7 @@ export function EstateAttention({ onOpen, onOpenBills, refreshKey, premisesEnabl
   const pagination = usePagination(premisesEnabled ? state.rows : state.rows.filter(row => row.kind !== 'availability_unknown'));
   return <section className="card estate-attention" aria-label="Estate attention">
     <div className="section-heading"><strong>Allotment and estate attention</strong>
-      <span>{state.rows[0]?.as_of ? `As of ${formatDate(state.rows[0].as_of)} · ` : ''}Expiry window: 90 days</span></div>
+      <span>{state.rows[0]?.as_of ? `As of ${formatDate(state.rows[0].as_of)} · ` : ''}Expiry window: {expiryDays} days</span></div>
     {state.loading ? <p role="status" className="estate-inset">Loading estate actions…</p>
       : state.error ? <div role="alert" className="estate-inset"><p>{state.error}</p><button className="btn-ghost" onClick={() => setRetry(n => n + 1)}>Retry estate actions</button></div>
       : <><div className="estate-attention-list" tabIndex={0} role="region" aria-label="Estate actions">

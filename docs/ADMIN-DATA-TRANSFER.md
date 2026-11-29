@@ -1,11 +1,34 @@
-# Private data export and import
+# Export and import in Admin
 
-Superusers can export or import version 2 business JSON. It includes shops, allotment terms, allottees, bills, payments, assessed charges, deposit movements, System Settings and the uploaded logo. Version 1 exports are supported for legacy records. Local users, passwords, account permissions, runtime credentials and email history stay with the installation.
+Sign in as a superuser and open **Admin → Export / import data and settings**. Download the package you need. On the receiving installation, upload the file, select an import mode and enter the reason for the change. BillTrack reads the package type from the file.
 
-Replace requires a review, explicit confirmation and reason. Merge adds missing records and preserves matches. Linked bills match by term and billing month/year. Unlinked bills match by allottee and billing month/year. Protected financial attribution requires the matching local usernames. A private safety export is saved before changes, and invalid relationships are rejected before a transaction can replace records.
+| Package | Includes | Import modes |
+| --- | --- | --- |
+| Complete business backup | All estate and billing records, application settings and the invoice logo | Merge or Replace |
+| Application settings | Billing rules, feature switches, invoice branding and logo, and email draft defaults | Apply |
+| Email template configuration | Template names, subjects, bodies, CCs and availability flags | Merge or Apply |
+| Users | Usernames, names and email addresses | Merge |
+| Shops and premises | Premises codes, descriptions, hours and availability evidence | Merge |
+| Estate and billing records | Allottees, premises, allotments and renewals, requirements, rent schedules, bills, payments, charges and security movements | Merge or Replace |
 
-Keep downloaded billtrack-data-*.json, before-import JSON and backups private and outside source control. Importing an unconfigured blank profile keeps printing blocked until an organisation name is entered.
+## Choose a mode
 
-Reusable email templates are excluded from business JSON. Default draft CC addresses are included in System Settings. Use a full database backup to preserve templates; merged emails are temporary and are not saved; see [email drafts](EMAIL-DRAFTS.md).
+- **Merge** adds missing records and keeps matching records. Estate records match by UUID. Bills match their allottee, term, month and year. Reimporting a file leaves existing payments in place. An identity, period or invoice conflict stops the import. Users match by username, ignoring case. Existing accounts retain their details and access. New accounts are created inactive and pending with unusable passwords. A local administrator must review access and set up sign-in before use.
+- **Apply** updates application settings, including the logo carried by the package, or adds and updates email templates by name. Unlisted templates are kept. Review the destination's invoice branding and communication switches before applying settings.
+- **Replace** deletes and restores the reviewed business records in a complete or estate file. A complete backup replaces application settings. An estate file keeps the destination settings. Both preserve user accounts and audit history. Review the matching replacement list and tick the confirmation box.
 
-Allotment descriptions are included in exports. Older version-1 records without the description or default draft CC field import with blank values for those optional fields. Unknown fields and other missing required fields are still rejected.
+A standalone premises package moves the premises register. To carry its linked contracts and bills, choose **Estate and billing records**. Paired security movements and receipts travel together. Existing historical invoice numbers, taxes, dates, receipts and links are retained as recorded in the package.
+
+## Move records between production and test
+
+Export only the package you intend to move. When transferring financial data with attributed actions, first merge a **Users** package or create the matching usernames on the receiving installation. Required attribution must resolve to a local username. Optional attribution is cleared when no matching username exists. Imported account setup and financial attribution are independent.
+
+Passwords, password hashes, staff and superuser grants, tokens, authenticator secrets, machine configuration, SMTP credentials, the automatic-reminder scheduling switch and delivery history stay on their installation. Use the private [full backup and recovery workflow](BACKUP-RESTORE.md) for an installation move that needs those files and security records.
+
+For example, to rehearse billing in a separate installation, merge **Users** first when required, then merge **Estate and billing records**. Keep the receiving installation’s own settings and keep mail delivery disabled. Apply an independent **Application settings** package only when those settings are part of the rehearsal. After import, compare allotments, invoice totals, payments and security movements with the chosen record set.
+
+## Safety and recovery
+
+Before changes, BillTrack saves a private backup for the imported package in `backups/admin-imports/`. Download it from the import page after a successful import. Apply an earlier settings package to recover its values, or replace a reviewed estate or complete backup to restore its records. A users, premises or template package can add records, so restoring an earlier package does not remove later additions. Review those additions in Admin when correcting an import.
+
+Version 1 and 2 full business files remain supported. Selective packages use version 3. JSON imports are limited to 25 MB, including the embedded logo, which must meet the existing image and 2 MB limits. Imports validate data before committing changes. Store exports privately and refresh the app after completing an import.

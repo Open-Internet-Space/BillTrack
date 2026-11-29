@@ -21,7 +21,7 @@ export function BillEditForm({ bill, onSave, onClose }) {
   const setIssueDate = issue_date => {
     if (!issue_date) return set("issue_date", issue_date);
     const dueDate = new Date(`${issue_date}T00:00:00Z`);
-    dueDate.setUTCDate(dueDate.getUTCDate() + 5);
+    dueDate.setUTCDate(dueDate.getUTCDate() + (bill.payment_window_days ?? 5));
     if (Number.isNaN(dueDate.getTime())) return set("issue_date", issue_date);
     setForm(prev => ({ ...prev, issue_date, due_date: dueDate.toISOString().slice(0, 10) }));
   };

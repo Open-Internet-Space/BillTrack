@@ -41,7 +41,7 @@ test("saved template merges into a temporary editable email with copy fallback",
  close();
 });
 test("navigation and regeneration confirm before discarding temporary edits",async()=>{
- const confirm=jest.spyOn(window,"confirm").mockReturnValue(false);
+ const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
  const {container,close}=await signedInApp(responses);
  await act(async()=>button(container,"Allotments").click());
  await act(async()=>button(container,"Prepare Gmail").click());

@@ -55,6 +55,8 @@ These files and folders belong to each installation, not to the shared source:
 
 A file beginning with a dot, such as `.env`, may be hidden by the file browser. Do not upload these private items to GitHub or replace them with development copies.
 
+For a new installation, start with the current stable [BillTrack v2.1.0 source](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0). For an existing installation, use the [v2.1 upgrade guide](UPGRADE-V2.1.md) to identify the database history and rehearse the update. Install the release’s exact dependencies and do not upgrade Django independently.
+
 ## 5. Why the database needs special care
 
 A **migration** is an instruction that changes the database structure, such as adding a field. The clean source repository and the older office installation have different sets of these instructions.

@@ -4,6 +4,7 @@ const MarkdownIt = require('markdown-it');
 
 const guides = [
   ['Daily work', 'ESTATE-WORKFLOW', 'Allotment register and estate workflows', 'Find allotments, record terms and handovers, and track expiry, charges and deposits.'],
+  ['Daily work', 'BILLTRACK-RULES', 'BillTrack rules reference', 'Check allotment dates, rent, dues, security deposits and the settings that govern them.'],
   ['Daily work', 'EXTENSIONS-AND-SECURITY-DEPOSITS', 'Extensions and security deposits', 'Assess and print extension fees, link renewals, review and carry forward deposits, and record date exceptions.'],
   ['Daily work', 'LISTS-AND-FILTERS', 'Find records and use filters', 'Search, filter, refresh and move through bills, payments and allotments.'],
   ['Billing and collections', 'RECEIPT-BILLING', 'Legacy bill receipt and deadlines', 'Confirm receipt and understand the five-day rule for older bills.'],
@@ -12,7 +13,7 @@ const guides = [
   ['Billing and collections', 'EMAIL-DRAFTS', 'Prepare email drafts', 'Create and review a draft with bill details before sending.'],
   ['Billing and collections', 'EMAIL-REMINDERS', 'Review dues reminders', 'Preview reminders and confirm delivery from Django Admin.'],
   ['Administration', 'ACTIVITY-HISTORY', 'Review activity and corrections', 'Find changes to records and the reasons behind corrections.'],
-  ['Administration', 'ADMIN-DATA-TRANSFER', 'Export and restore business data', 'Review a version 2 export and choose Merge or Replace.'],
+  ['Administration', 'ADMIN-DATA-TRANSFER', 'Export and import data and settings', 'Choose a complete backup or a selective package and review how to import it.'],
   ['Administration', 'BACKUP-RESTORE', 'Back up and recover BillTrack', 'Create a verified backup and rehearse restoration.'],
   ['Administration', 'ERRORS-AND-RECOVERY', 'Troubleshoot and recover', 'Interpret error references and recover from interrupted work.'],
   ['Administration', 'EMAIL-ACCOUNTS', 'Sign-in and account approval', 'Manage approved accounts, email verification and password recovery.'],

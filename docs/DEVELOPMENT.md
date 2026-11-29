@@ -8,7 +8,7 @@ For an explanation of these roles, see [Setup and updates](SETUP.md). For first-
 
 Use the development copy's own Python environment, `.env`, database, uploads and output folders. Use made-up accounts and records. Never run tests that write data against the office installation, and never use real mailboxes for automated mail tests.
 
-On the same computer as the live server, use port 8001 for a temporary test server and leave the office port 8000 alone. The setup guides explain the corresponding private origin setting.
+On the same computer as the live server, use port 8001 for a temporary test server and leave the office port 8000 alone. The setup guides explain the corresponding private origin setting. See the [v2.1 upgrade guide](UPGRADE-V2.1.md) for the Django 5.2 runtime and upgrade checks.
 
 Use [the component map](COMPONENT-MAP.md) to find the files for the feature you are changing. Reuse the application's existing patterns.
 
@@ -34,7 +34,28 @@ On Linux, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`.
 | `unittest discover` | Whether helper-script tests pass |
 | `build_component_map.py --check` | Whether generated code guides match their source registry |
 
-Keep the `estate_app` test label: a broad test search can pick up old generated scripts in ignored output folders. Stop and fix failures before preparing a deployment.
+Keep the `estate_app` test label. A broad test search can pick up generated scripts in ignored output folders.
+
+By default, Django runs SQLite tests against a shared in-memory database. The account concurrency tests can report table-lock errors in that mode. For release verification, use a temporary **file-backed test database**, which more closely matches the installed application. Save this Python snippet outside the checkout and run it with the development virtual environment from the folder containing `manage.py`.
+
+```python
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path.cwd()))
+os.environ['DJANGO_SETTINGS_MODULE'] = 'estate_project.settings'
+
+from django.conf import settings
+from django.core.management import execute_from_command_line
+
+with tempfile.TemporaryDirectory(prefix='billtrack-tests-') as folder:
+    settings.DATABASES['default']['TEST'] = {'NAME': Path(folder) / 'test.sqlite3'}
+    execute_from_command_line(['manage.py', 'test', 'estate_app', '--noinput'])
+```
+
+This overrides only the test database path. Investigate any remaining failures before preparing a deployment.
 
 ## 3. Check the browser application
 
@@ -43,7 +64,7 @@ From the development root in PowerShell:
 ```powershell
 Set-Location frontend
 npm ci
-npm test -- --watchAll=false --runInBand
+npm test
 $env:BUILD_PATH = '../frontend_build'
 npm run build
 Remove-Item Env:BUILD_PATH
@@ -53,7 +74,7 @@ Set-Location ..
 
 The tests check the browser code. The build produces the files used by the running application and regenerates the Knowledge Base from its selected Markdown guides. On Linux, use `BUILD_PATH=../frontend_build npm run build` instead of the PowerShell environment-variable steps.
 
-If Windows npm wrappers fail because an installation path contains special characters, use a direct Node invocation of the installed `react-scripts` entry point. Do not change the office folder to work around a development-path error.
+For hot reload, start a separate local Django development listener on port 9000 and run `npm start` in `frontend`. The loopback Vite server proxies API and estate static requests to that Django listener. To check account pages, Admin and production-like caching, use the Django-served build on your development port. The office launcher has a separate configuration.
 
 Manually check affected screens and outputs using made-up records. For email previews use fake or local-memory mail backends; do not send real mail from automated tests.
 

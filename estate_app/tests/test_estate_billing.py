@@ -1,5 +1,6 @@
 import datetime as dt
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.contrib.auth.models import User
@@ -243,6 +244,54 @@ class EstateBillingTests(TestCase):
         self.assertEqual(context['excess_paid'], '50.00')
         self.assertEqual(context['credit_applied'], '30.00')
         self.assertEqual(context['total_payable'], '100.00')
+
+    @patch('django.utils.timezone.localdate', return_value=dt.date(2026, 11, 28))
+    def test_print_carries_legacy_penalty_and_credit_into_the_linked_renewal(self, _today):
+        from django.template.loader import render_to_string
+        from estate_app.views import consolidated_invoice_context, invoice_context
+
+        tenant = Tenant.objects.create(name='Historical rent example', type='Shop',
+            gst_applicable=False, penalty_type='percentage', custom_penalty_rate=Decimal('12'),
+            custom_penalty_frequency='year')
+        original = Allotment.objects.create(tenant=tenant, award_reference='Initial award',
+            letter_issued_on=dt.date(2025, 9, 15), start_date=dt.date(2025, 9, 15),
+            end_date=dt.date(2026, 9, 14), rent_basis='flat')
+        renewal = Allotment.objects.create(tenant=tenant, renewal_of=original, award_reference='Renewal',
+            letter_issued_on=dt.date(2026, 9, 15), start_date=dt.date(2026, 9, 15),
+            end_date=dt.date(2027, 9, 14), rent_basis='flat',
+            approval_reference='Renewal approval', performance_reference='Performance review')
+        september = Bill.objects.create(tenant=tenant, year=2026, month=9,
+            rent=Decimal('4955.37'), issue_date=dt.date(2026, 11, 9))
+        Payment.objects.create(bill=september, amount=Decimal('4640.40'), payment_date=dt.date(2026, 10, 16))
+        Payment.objects.create(bill=september, amount=Decimal('315.00'), payment_date=dt.date(2026, 11, 28))
+        september.refresh_from_db()
+        self.assertEqual(september.penalty, Decimal('1.45'))
+        october = Bill.objects.create(tenant=tenant, allotment=renewal, billing_category='allotment',
+            year=2026, month=10, rent=Decimal('4914.39'))
+
+        SystemSettings.objects.update_or_create(pk=1, defaults={'letterhead_name': 'Test Institute'})
+        individual = invoice_context(october)
+        self.assertEqual(individual['previous_balance'], '0.00')
+        self.assertEqual(individual['previous_penalty'], '1.45')
+        self.assertEqual(individual['excess_paid'], '0.03')
+        self.assertEqual(individual['amount_paid'], '0.00')
+        self.assertEqual(individual['total_payable'], '4,915.81')
+        self.assertEqual(individual['rounded_total_payable'], '4,916')
+        self.assertEqual(consolidated_invoice_context([september, october])['total_payable'], '4,915.81')
+        self.assertEqual(consolidated_invoice_context([october])['total_payable'], '4,915.81')
+        html = render_to_string('invoice_format2.html', individual)
+        self.client.force_login(User.objects.get(username='estate-billing-tester'))
+        self.assertContains(self.client.get(f'/api/invoice/{october.pk}/', HTTP_HOST='localhost'), 'Rs. 1.45')
+        self.assertIn('Excess Paid / Credit', html)
+        self.assertIn('Rs. 0.03', html)
+
+        shop = Shop.objects.create(code='SECOND-SHOP', name='Second assignment', category='utility')
+        Allotment.objects.create(tenant=tenant, shop=shop, award_reference='Separate award',
+            letter_issued_on=dt.date(2026, 9, 1), start_date=dt.date(2026, 9, 1),
+            end_date=dt.date(2027, 8, 31), rent_basis='flat')
+        ambiguous = invoice_context(october)
+        self.assertEqual(ambiguous['previous_penalty'], '0.00')
+        self.assertEqual(ambiguous['excess_paid'], '0.00')
 
 
 class EstateBillingMigrationTests(ActivityTransactionTestCase):

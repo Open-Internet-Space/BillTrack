@@ -48,6 +48,8 @@ class Bill(models.Model):
     # Charges (base amounts before GST)
     rent        = models.DecimalField(max_digits=10, decimal_places=2, default=0,
                                      help_text="Base rent amount (before GST)")
+    legacy_payment_days_snapshot = models.PositiveSmallIntegerField(default=5, editable=False)
+    billing_start_snapshot = models.DateField(null=True, blank=True, editable=False)
     full_month_rent = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
         help_text='Original full-month rent before any holiday waiver. Leave empty only for legacy records.')
     holiday_start_date = models.DateField(null=True, blank=True)
@@ -147,8 +149,7 @@ class Bill(models.Model):
         if self.full_month_rent is None and (self.holiday_start_date or self.holiday_end_date):
             raise ValidationError({'full_month_rent': 'Record the full-month rent before applying a holiday waiver.'})
         if self.full_month_rent is not None:
-            from ..estate.billing import holiday_rent
-            holiday_rent(self.full_month_rent, self.year, self.month, self.holiday_start_date, self.holiday_end_date)
+            self.rent_calculation()
         if (self.billing_category == 'allotment') != bool(self.allotment_id):
             raise ValidationError({'allotment': 'Allotment billing requires a term; other/legacy billing cannot have one.'})
         if self.allotment_id:
@@ -160,6 +161,38 @@ class Bill(models.Model):
             last = first.replace(day=calendar.monthrange(self.year, self.month)[1])
             if term.start_date > last or term.effective_end < first:
                 raise ValidationError({'month': 'This billing month falls outside the selected allotment term.'})
+
+    def notice_rule(self, name):
+        from .settings import TERM_RULE_DEFAULTS
+        return self.allotment.estate_rule(name) if self.allotment_id else TERM_RULE_DEFAULTS[name]
+
+    @property
+    def payment_window_days(self):
+        if self.billing_policy == 'notices_368_369':
+            return self.notice_rule('notice_payment_days')
+        return self.legacy_payment_days_snapshot
+
+    @property
+    def notice_deadline(self):
+        return self.raised_date + datetime.timedelta(days=self.payment_window_days) if self.raised_date else None
+
+    @property
+    def notice_interest_rule(self):
+        return {'rate': self.notice_rule('notice_interest_basis_points'),
+                'year_days': self.notice_rule('notice_interest_year_days')}
+
+    def capture_billing_start(self, term):
+        if not term or not term.construction_basis:
+            return
+        self.billing_start_snapshot = term.billing_commences_on
+        if self.billing_start_snapshot is None:
+            raise ValidationError({'allotment': 'Record when retail operations commenced before raising a bill.'})
+
+    def rent_calculation(self, *, basis=None):
+        from ..estate.billing import holiday_rent
+        return holiday_rent(self.full_month_rent if basis is None else basis, self.year, self.month,
+                            self.holiday_start_date, self.holiday_end_date,
+                            billable_from=self.billing_start_snapshot)
 
     def prepare_notice_rent(self, refresh=False):
         if self.billing_policy != 'notices_368_369' or not self.allotment_id:
@@ -187,9 +220,9 @@ class Bill(models.Model):
             if self.rent_revision.original_award_id != self.allotment.original_award.pk:
                 raise ValidationError({'rent_revision': 'The rate must belong to this original award.'})
             through = datetime.date(self.year, self.month, calendar.monthrange(self.year, self.month)[1])
-            missing = annual_revisions(self.rate_snapshot, self.rent_revision.effective_date, through, flat=flat)
+            missing = annual_revisions(self.rate_snapshot, self.rent_revision.effective_date, through, flat=flat, **self.allotment.notice_rent_rule)
             if self.raised_date and missing and not self.rate_exception_reference.strip():
-                raise ValidationError({'rate_exception_reference': 'Approve the missing April revision before final issue, or record its authorized exception.'})
+                raise ValidationError({'rate_exception_reference': 'Approve the missing scheduled rent revision before final issue, or record its authorized exception.'})
 
     # ── Business Logic (ALL calculations done by backend) ─────────────────────
 
@@ -309,7 +342,7 @@ class Bill(models.Model):
         if self.billing_policy == 'notices_368_369':
             from ..estate.billing import notice_interest
             return notice_interest(self.total_amount, self.penalty_start_date, as_of,
-                                   [(p.payment_date, p.amount) for p in self.payments.all()])
+                                   [(p.payment_date, p.amount) for p in self.payments.all()], **self.notice_interest_rule)
         start = self.penalty_start_date
         if start is None:
             return Decimal('0')
@@ -345,7 +378,7 @@ class Bill(models.Model):
             return Decimal('0')
         if self.billing_policy == 'notices_368_369':
             from ..estate.billing import notice_interest
-            return notice_interest(balance, start_date, as_of, [])
+            return notice_interest(balance, start_date, as_of, [], **self.notice_interest_rule)
         days_overdue = (as_of - start_date).days
         penalty_config = penalty_config or self.tenant.get_penalty_config()
 
@@ -377,9 +410,11 @@ class Bill(models.Model):
     def penalty_calculation(self):
         if self.billing_policy == 'notices_368_369':
             start = self.penalty_start_date
+            rule = self.notice_interest_rule
+            rate = Decimal(rule['rate']) / 100
             return {'principal': str(self.balance_due), 'start_date': start.isoformat() if start else None,
-                    'days': self.days_overdue, 'type': 'percentage', 'frequency': 'year', 'rate': '12.00',
-                    'formula': '12% simple interest on dated unpaid principal segments, actual days / 365; final total rounded to two places.'
+                    'days': self.days_overdue, 'type': 'percentage', 'frequency': 'year', 'rate': f'{rate:.2f}',
+                    'formula': f"{rate.normalize():f}% simple interest on dated unpaid principal segments, actual days / {rule['year_days']}; final total rounded to two places."
                         if start else 'Confirmed email dispatch is required before late interest accrues.',
                     'result': str(self.penalty)}
         if not self.issue_date:
@@ -494,13 +529,13 @@ class Bill(models.Model):
     @transaction.atomic
     def save(self, *args, **kwargs):
         inputs = ('rent', 'electric', 'water', 'gst_treatment', 'full_month_rent',
-                  'holiday_start_date', 'holiday_end_date', 'month', 'year')
+                  'holiday_start_date', 'holiday_end_date', 'month', 'year', 'billing_start_snapshot')
         policy_inputs = ('billing_policy', 'raised_date', 'email_dispatched_at', 'dispatch_recipient',
                          'dispatch_message_reference', 'dispatch_sender_id')
         rate_inputs = ('rent_revision_id', 'rate_snapshot', 'area_snapshot', 'rent_revision_reference',
                        'rent_override_reason', 'rate_exception_reference')
         taxes = ('gst_on_rent', 'cgst_on_rent', 'sgst_on_rent', 'igst_on_rent')
-        previous = Bill.objects.filter(pk=self.pk).values('issue_date', 'due_date', *inputs, *taxes, *policy_inputs, *rate_inputs).first() if self.pk else None
+        previous = Bill.objects.filter(pk=self.pk).values('issue_date', 'due_date', 'legacy_payment_days_snapshot', *inputs, *taxes, *policy_inputs, *rate_inputs).first() if self.pk else None
         update_fields = kwargs.get('update_fields')
         if previous and update_fields is not None:
             for field in (*inputs, *policy_inputs, *rate_inputs):
@@ -510,12 +545,20 @@ class Bill(models.Model):
         period_changed = previous is not None and any(previous[key] != getattr(self, key) for key in ('year', 'month'))
         if self.billing_policy == 'notices_368_369' and (finalizing or period_changed) and not self.rent_override_reason.strip():
             self.full_month_rent = None
+        if previous is None:
+            from .settings import SystemSettings
+            self.legacy_payment_days_snapshot = SystemSettings.feature_enabled('legacy_payment_days')
+            self.capture_billing_start(self.allotment if self.allotment_id else None)
+            if self.billing_start_snapshot and self.full_month_rent is None and self.billing_policy != 'notices_368_369':
+                self.full_month_rent = self.rent
+        else:
+            self.billing_start_snapshot = previous['billing_start_snapshot']
+            self.legacy_payment_days_snapshot = previous['legacy_payment_days_snapshot']
         self.prepare_notice_rent(refresh=previous is None or finalizing or period_changed)
         if (finalizing or period_changed) and update_fields is not None:
             kwargs['update_fields'] = set(kwargs['update_fields']) | set(rate_inputs) | {'full_month_rent'}
         if self.full_month_rent is not None:
-            from ..estate.billing import holiday_rent
-            result = holiday_rent(self.full_month_rent, self.year, self.month, self.holiday_start_date, self.holiday_end_date)
+            result = self.rent_calculation()
             self.rent = result['applicable_rent']
             self.holiday_closed_days = result['closed_days']
             self.holiday_waiver = result['waiver_amount']
@@ -529,12 +572,12 @@ class Bill(models.Model):
         receipt_changed = previous is not None and previous['issue_date'] != self.issue_date
         policy_changed = previous is not None and any(previous[field] != getattr(self, field) for field in policy_inputs)
         if self.billing_policy == 'notices_368_369':
-            self.due_date = self.raised_date + datetime.timedelta(days=7) if self.raised_date else None
+            self.due_date = self.notice_deadline
             if update_fields is not None:
                 kwargs['update_fields'] = set(kwargs['update_fields']) | {'due_date'}
         elif self.issue_date:
             # Preserve earlier confirmed deadlines on unrelated edits.
-            self.due_date = (self.issue_date + datetime.timedelta(days=5)
+            self.due_date = (self.issue_date + datetime.timedelta(days=self.payment_window_days)
                              if previous is None or receipt_changed else previous['due_date'])
             if kwargs.get('update_fields') is not None:
                 kwargs['update_fields'] = set(kwargs['update_fields']) | {'due_date'}
@@ -548,7 +591,7 @@ class Bill(models.Model):
 
         if not self.due_date and self.billing_policy == 'legacy_receipt':
             base_date = self.issue_date or timezone.localdate()
-            self.due_date = base_date + datetime.timedelta(days=5)
+            self.due_date = base_date + datetime.timedelta(days=self.payment_window_days)
 
         self.clean()
         if money_changed:

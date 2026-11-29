@@ -42,6 +42,8 @@ Restarting does not require reinstalling the application or replacing its settin
 
 ## Installing an update in the office
 
+Use the [v2.1 upgrade checklist](UPGRADE-V2.1.md) when preparing a BillTrack update. The release archive from GitHub follows the public migration chain. Confirm the office lineage before applying any source or migration, and keep Django pinned to the version tested for the installation update.
+
 This is work for the developer and the administrator. A normal user should not copy source files into the live folder.
 
 1. **Prepare and test in your development checkout.** Use made-up records and separate test files. Complete the [development checks](DEVELOPMENT.md).

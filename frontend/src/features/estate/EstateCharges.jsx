@@ -41,7 +41,7 @@ export function EstateCharges({term,revision,setModal,user,initialCharge,showToa
 }
 
 export function ChargeForm({term,kind,onSave,onClose}) {
-  const [form,setForm]=useState({allotment:term.id,kind:kind||'incident_fine',description:'',net_amount:kind==='extension_fee'&&term.notice_governed?'1000':'',tax_amount:'',assessed_on:today(),due_date:today(),authority_reference:''});
+  const [form,setForm]=useState({allotment:term.id,kind:kind||'incident_fine',description:'',net_amount:kind==='extension_fee'&&term.notice_governed?(term.notice_extension_fee ?? '1000'):'',tax_amount:'',assessed_on:today(),due_date:today(),authority_reference:''});
   const set=key=>value=>setForm(old=>({...old,[key]:value}));
   return <form className="estate-form" aria-label="Charge assessment" onSubmit={event=>{event.preventDefault();if(event.currentTarget.reportValidity())onSave(form);}}>
     <h2 id="modal-title">Assess {kind==='extension_fee'?'extension fee':'charge'} · {term.register_label || term.tenant_name}</h2>

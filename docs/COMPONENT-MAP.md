@@ -140,7 +140,7 @@ App.jsx coordinates sign-in, section loading, caching and modal saves. Screens a
 | File | Named parts | What to change here |
 | --- | --- | --- |
 | [frontend/src/App.jsx](../frontend/src/App.jsx) | `App` | Application state, authentication checks, page loading/cache and save coordination; assembles screen/form blocks. |
-| [frontend/src/index.js](../frontend/src/index.js) | `root` | Mount React and the crash boundary into the HTML root. |
+| [frontend/src/index.jsx](../frontend/src/index.jsx) | `root` | Mount React and the crash boundary into the HTML root. |
 
 **Settings first:** No administrator setting; edit the indicated source.
 
@@ -211,7 +211,7 @@ Replace source images only when changing the approved brand assets. Rebuild Reac
 
 | File | Named parts | What to change here |
 | --- | --- | --- |
-| [frontend/public/index.html](../frontend/public/index.html) |  | Replace source images only when changing the approved brand assets. Rebuild React and collect static files after changing frontend assets. |
+| [frontend/index.html](../frontend/index.html) |  | Replace source images only when changing the approved brand assets. Rebuild React and collect static files after changing frontend assets. |
 | [frontend/public/static/billtrack-icon.png](../frontend/public/static/billtrack-icon.png) |  | Replace source images only when changing the approved brand assets. Rebuild React and collect static files after changing frontend assets. |
 | [frontend/public/static/billtrack-logo.png](../frontend/public/static/billtrack-logo.png) |  | Replace source images only when changing the approved brand assets. Rebuild React and collect static files after changing frontend assets. |
 
@@ -228,6 +228,7 @@ Sign-in, personal recovery and explicit special superuser emergency recovery of 
 | --- | --- | --- |
 | [estate_app/models/accounts.py](../estate_app/models/accounts.py) | `UserProfile`, `PasswordResetAttempt` | User role profile and persisted recovery-attempt counter fields. |
 | [estate_app/views/auth.py](../estate_app/views/auth.py) | `_valid_totp`, `_recovery_retry_after`, `totp_password_reset`, `login_view`, `logout_view`, `me_view` | Sign-in endpoints, TOTP validation, recovery budget and password-reset view. |
+| [estate_app/templatetags/account_features.py](../estate_app/templatetags/account_features.py) |  | Read account feature settings in templates. |
 
 **Settings first:** TOTP_RESET_SECRET is the private all-account superuser emergency key. Never publish it. See SUPERUSER-EMERGENCY-TOTP.md.
 
@@ -374,6 +375,8 @@ BillForm handles single/bulk entry; BillEditForm edits amounts; BillDispatchForm
 | [frontend/src/features/bills/BillDispatchForm.jsx](../frontend/src/features/bills/BillDispatchForm.jsx) | `BillDispatchForm` | BillForm handles single/bulk entry; BillEditForm edits amounts; BillDispatchForm handles receipt/dispatch details. |
 | [frontend/src/features/bills/BillEditForm.jsx](../frontend/src/features/bills/BillEditForm.jsx) | `BillEditForm` | BillForm handles single/bulk entry; BillEditForm edits amounts; BillDispatchForm handles receipt/dispatch details. |
 | [frontend/src/features/bills/BillForm.jsx](../frontend/src/features/bills/BillForm.jsx) | `BillForm` | BillForm handles single/bulk entry; BillEditForm edits amounts; BillDispatchForm handles receipt/dispatch details. |
+| [frontend/src/features/bills/RentEntryFields.jsx](../frontend/src/features/bills/RentEntryFields.jsx) |  | Enter flat or area-based rent when preparing a bill. |
+| [frontend/src/features/bills/BulkBillLinkForm.jsx](../frontend/src/features/bills/BulkBillLinkForm.jsx) | `BulkBillLinkForm` | Select a term and review a historical bill-linking batch before confirming. |
 
 **Settings first:** No administrator setting; edit the indicated source.
 
@@ -389,6 +392,7 @@ The register displays/filter payments; the model and viewset update balances and
 | [estate_app/models/payments.py](../estate_app/models/payments.py) | `Payment` | Stored principal/penalty payments and balance/status updates on save. |
 | [estate_app/views/payments.py](../estate_app/views/payments.py) | `PaymentViewSet` | Payment API and role-based deletion rule. |
 | [frontend/src/features/payments/Payments.jsx](../frontend/src/features/payments/Payments.jsx) | `Payments` | The register displays/filter payments; the model and viewset update balances and enforce delete permissions. |
+| [frontend/src/features/payments/BillReceipts.jsx](../frontend/src/features/payments/BillReceipts.jsx) |  | Show receipts linked to a bill and open the receipt editor. |
 
 **Settings first:** No administrator setting; edit the indicated source.
 
@@ -471,6 +475,9 @@ Screen/admin selection → selection helpers → invoice context/branding → si
 | [estate_app/views/invoices/__init__.py](../estate_app/views/invoices/__init__.py) |  | Screen/admin selection → selection helpers → invoice context/branding → single or bulk template → common wrapper/body includes → HTML or WeasyPrint PDF. |
 | [estate_app/views/invoices/http.py](../estate_app/views/invoices/http.py) | `authenticated_invoice`, `invoice_view`, `bulk_invoice_view` | Authenticated HTML/PDF endpoints and WeasyPrint response generation. |
 | [estate_app/views/invoices/selection.py](../estate_app/views/invoices/selection.py) | `selected_bills_from_ids`, `selected_invoice_contexts` | Selected-bill ordering and grouping into individual or consolidated invoices. |
+| [estate_app/templates/invoices/extension_fee_demand.html](../estate_app/templates/invoices/extension_fee_demand.html) |  | Render the extension fee demand on the invoice letterhead. |
+| [estate_app/templates/invoices/individual/recipient.html](../estate_app/templates/invoices/individual/recipient.html) |  | Render the billed-to details. |
+| [frontend/src/shared/printDocument.js](../frontend/src/shared/printDocument.js) |  | Open generated documents in the browser for printing. |
 
 **Settings first:** Before editing templates, check invoice branding/text in Admin → System Settings.
 
@@ -765,6 +772,7 @@ Serialization validates portable JSON, restoration applies merge/replace, and vi
 | [estate_app/estate/legacy.py](../estate_app/estate/legacy.py) | `LegacyReviewForm`, `legacy_preview`, `legacy_confirm` | Reviewed historical bill assignment and separate billing policy conversion. |
 | [estate_app/templates/admin/estate_app/bill/legacy_review.html](../estate_app/templates/admin/estate_app/bill/legacy_review.html) |  | Compare historical dates, amounts and retained receipts before confirmation. |
 | [estate_app/templates/admin/estate_app/bill/change_form.html](../estate_app/templates/admin/estate_app/bill/change_form.html) |  | Open the superuser historical bill review. |
+| [estate_app/data_transfer/packages.py](../estate_app/data_transfer/packages.py) | `export_package`, `validate_package`, `import_package` | Validation, scope and import modes for selective transfer packages. |
 
 **Settings first:** No administrator setting; edit the indicated source.
 
@@ -821,6 +829,7 @@ Configure this installation and record its own private maintenance/backup proced
 | [manage.py](../manage.py) | `main` | Settings, URL handlers, WSGI, app registration and launch scripts control runtime configuration and serving. |
 | [scripts/serve.py](../scripts/serve.py) | `listen_addresses` | Native Waitress entrypoint used by the Windows production task; separately verifies LAN/Tailscale listeners and writes logs/server.log. |
 | [start_billtrack.bat](../start_billtrack.bat) |  | Settings, URL handlers, WSGI, app registration and launch scripts control runtime configuration and serving. |
+| [frontend/vite.config.mjs](../frontend/vite.config.mjs) |  | Build the React assets for Django and configure the loopback development server. |
 
 **Settings first:** No administrator setting; edit the indicated source.
 
@@ -869,6 +878,22 @@ Migrations are an ordered history, not the place to change current business logi
 | --- | --- | --- |
 | [estate_app/migrations/0001_initial.py](../estate_app/migrations/0001_initial.py) | `Migration` | Fresh-install schema. |
 | [estate_app/migrations/__init__.py](../estate_app/migrations/__init__.py) |  | Migration package. |
+| [estate_app/migrations/0018_premises_labels.py](../estate_app/migrations/0018_premises_labels.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0019_allotment_register_terms.py](../estate_app/migrations/0019_allotment_register_terms.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0020_premises_feature_toggle.py](../estate_app/migrations/0020_premises_feature_toggle.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0021_allotment_rent_basis.py](../estate_app/migrations/0021_allotment_rent_basis.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0022_incomplete_contract_drafts.py](../estate_app/migrations/0022_incomplete_contract_drafts.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0023_communication_feature_switches.py](../estate_app/migrations/0023_communication_feature_switches.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0024_email_draft_bcc.py](../estate_app/migrations/0024_email_draft_bcc.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0025_demand_of_dues_template.py](../estate_app/migrations/0025_demand_of_dues_template.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0026_optional_allotment_details.py](../estate_app/migrations/0026_optional_allotment_details.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0027_renewal_deposit_carry_forward.py](../estate_app/migrations/0027_renewal_deposit_carry_forward.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0028_security_deposit_timing.py](../estate_app/migrations/0028_security_deposit_timing.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0029_allotment_exception_reason.py](../estate_app/migrations/0029_allotment_exception_reason.py) |  | Apply the historical schema or data change documented by the migration name. |
+| [estate_app/migrations/0030_allotment_documents_billing_start.py](../estate_app/migrations/0030_allotment_documents_billing_start.py) |  | Record allotment documents and first billing dates. |
+| [estate_app/migrations/0031_configurable_estate_rules.py](../estate_app/migrations/0031_configurable_estate_rules.py) |  | Save configurable allotment defaults and estate rule snapshots. |
+| [estate_app/migrations/0032_configurable_deposit_and_extension_fees.py](../estate_app/migrations/0032_configurable_deposit_and_extension_fees.py) |  | Add configurable deposit calculations and extension fees. |
+| [estate_app/migrations/0033_configurable_billing_rules.py](../estate_app/migrations/0033_configurable_billing_rules.py) |  | Add billing policy settings and saved legacy payment windows. |
 
 **Settings first:** No administrator setting; edit the indicated source.
 
@@ -1104,12 +1129,15 @@ Shop identity, allotment and renewal history, compliance, billing, charges, depo
 | [estate_app/admin/security.py](../estate_app/admin/security.py) | `SecurityMovementAdmin` | Actual security receipts and read-only movement history in Admin. |
 | [estate_app/migrations/0017_security_decision_operation.py](../estate_app/migrations/0017_security_decision_operation.py) | `Migration` | Store the unique latest reviewed requirement operation for safe confirmation retries. |
 | [frontend/src/features/estate/EstateSecurity.jsx](../frontend/src/features/estate/EstateSecurity.jsx) | `EstateSecurity`, `SecurityReceiptForm`, `SecurityDecisionForm` | Original-award deposit liability, actual receipts and signed financial review forms with fresh eligible debts. |
+| [estate_app/estate/renewal_link.py](../estate_app/estate/renewal_link.py) |  | Link an existing term as an extension of its original award. |
+| [frontend/src/features/estate/LinkExtensionForm.jsx](../frontend/src/features/estate/LinkExtensionForm.jsx) |  | Review and link a saved term as an extension. |
+| [frontend/src/features/estate/PremisesPage.jsx](../frontend/src/features/estate/PremisesPage.jsx) |  | List and manage premises when the feature is enabled. |
 
 **Settings first:** Server business date uses Asia/Kolkata. See docs/ESTATE-WORKFLOW.md for staff procedures.
 
 **Keep in mind:** Contract expiry is separate from physical vacancy. Preserve protected financial ownership, renewal lineage and explicit approval. Deposit settlement and complete estate restore remain in the sequential implementation ledger.
 
-**Verify:** [estate_app/tests/test_estate.py](../estate_app/tests/test_estate.py), [estate_app/tests/test_estate_api.py](../estate_app/tests/test_estate_api.py), [frontend/src/features/estate/estate.test.jsx](../frontend/src/features/estate/estate.test.jsx), [estate_app/tests/test_notice_billing.py](../estate_app/tests/test_notice_billing.py), [estate_app/tests/test_estate_charges.py](../estate_app/tests/test_estate_charges.py), [frontend/src/features/estate/charges.test.jsx](../frontend/src/features/estate/charges.test.jsx), [estate_app/tests/test_estate_security.py](../estate_app/tests/test_estate_security.py), [frontend/src/features/estate/security.test.jsx](../frontend/src/features/estate/security.test.jsx).
+**Verify:** [estate_app/tests/test_estate.py](../estate_app/tests/test_estate.py), [estate_app/tests/test_estate_api.py](../estate_app/tests/test_estate_api.py), [frontend/src/features/estate/estate.test.jsx](../frontend/src/features/estate/estate.test.jsx), [estate_app/tests/test_notice_billing.py](../estate_app/tests/test_notice_billing.py), [estate_app/tests/test_estate_charges.py](../estate_app/tests/test_estate_charges.py), [frontend/src/features/estate/charges.test.jsx](../frontend/src/features/estate/charges.test.jsx), [estate_app/tests/test_estate_security.py](../estate_app/tests/test_estate_security.py), [frontend/src/features/estate/security.test.jsx](../frontend/src/features/estate/security.test.jsx), [estate_app/tests/test_billing_commencement.py](../estate_app/tests/test_billing_commencement.py).
 
 <a id="knowledge"></a>
 ## Knowledge Base

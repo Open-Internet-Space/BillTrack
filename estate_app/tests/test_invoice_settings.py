@@ -57,6 +57,19 @@ class GlobalInvoiceSettingsTests(TestCase):
                 self.assertNotIn('<script>alert(1)</script>', html)
                 self.assertNotIn('00000000000', html)
 
+    def test_printed_vendor_name_has_one_messrs_prefix(self):
+        for name, expected in (('R. & Co.', 'M/s R. &amp; Co.'), ('M/S R. & Co.', 'M/S R. &amp; Co.')):
+            self.tenant.name = name
+            recipient = f'<span class="recipient-name">{expected}</span>'
+            cases = (
+                ('invoice_format2.html', invoice_context(self.bill)),
+                ('partials/consolidated_bulk_invoice.html', {'invoice': consolidated_invoice_context([self.bill])}),
+                ('invoices/extension_fee_demand.html', {'allottee': self.tenant}),
+            )
+            for template, context in cases:
+                with self.subTest(name=name, template=template):
+                    self.assertIn(recipient, render_to_string(template, context))
+
     def test_saved_reference_is_preserved_and_global_changes_appear_on_reprint(self):
         self.bill.dispatch_ref_no = 'SIGNED/123/2025'
         self.bill.save()
@@ -85,7 +98,9 @@ class GlobalInvoiceSettingsTests(TestCase):
         image = io.BytesIO()
         Image.new('RGB', (12, 12), 'red').save(image, format='PNG')
         with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
-            data = model_to_dict(self.settings, exclude=['updated_at', 'updated_by', 'letterhead_logo'])
+            data = model_to_dict(self.settings, exclude=['updated_at', 'updated_by', 'letterhead_logo']) | {
+                'notice_extension_fee': '1000.00', 'notice_interest_rate': '12.00', 'notice_annual_increase': '5.00',
+            }
             data['signing_authority'] = 'Officer\nDivision\nInstitute'
             data['change_reason'] = 'Update signing authority and logo'
             data['letterhead_logo'] = SimpleUploadedFile('custom.png', image.getvalue(), content_type='image/png')
@@ -103,7 +118,9 @@ class GlobalInvoiceSettingsTests(TestCase):
         self.client.force_login(User.objects.create_superuser('features-admin'))
         url = f'/admin/estate_app/systemsettings/{self.settings.pk}/change/'
         self.assertContains(self.client.get(url, HTTP_HOST='localhost'), 'Enable Premises')
-        data = model_to_dict(self.settings, exclude=['updated_at', 'updated_by', 'letterhead_logo'])
+        data = model_to_dict(self.settings, exclude=['updated_at', 'updated_by', 'letterhead_logo']) | {
+                'notice_extension_fee': '1000.00', 'notice_interest_rate': '12.00', 'notice_annual_increase': '5.00',
+            }
         for enabled in (True, False):
             if enabled:
                 data['premises_enabled'] = 'on'
@@ -112,6 +129,25 @@ class GlobalInvoiceSettingsTests(TestCase):
             response = self.client.post(url, {**data, 'change_reason': 'Change estate features'}, HTTP_HOST='localhost')
             self.assertEqual(response.status_code, 302)
             self.assertEqual(SystemSettings.premises_are_enabled(), enabled)
+
+    def test_admin_saves_rules_with_units_and_rejects_invalid_ranges(self):
+        self.client.force_login(User.objects.create_superuser('rule-admin'))
+        url = f'/admin/estate_app/systemsettings/{self.settings.pk}/change/'
+        data = model_to_dict(self.settings, exclude=['updated_at', 'updated_by', 'letterhead_logo']) | {
+            'notice_extension_fee': '1234.50', 'notice_interest_rate': '8.25', 'notice_annual_increase': '4.50',
+            'institute_wait_days': 10, 'institute_billing_cutoff_day': 28, 'legacy_payment_days': 9,
+            'change_reason': 'Approved trial rule values',
+        }
+        response = self.client.post(url, data, HTTP_HOST='localhost')
+        self.assertIn('institute_billing_cutoff_day', response.context['adminform'].form.errors)
+        data['institute_billing_cutoff_day'] = 12
+        response = self.client.post(url, data, HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 302, response.context and response.context['adminform'].form.errors)
+        self.settings.refresh_from_db()
+        self.assertEqual((self.settings.notice_extension_fee_paise, self.settings.notice_interest_basis_points,
+            self.settings.notice_annual_increase_basis_points, self.settings.institute_wait_days,
+            self.settings.institute_billing_cutoff_day, self.settings.legacy_payment_days),
+            (123450, 825, 450, 10, 12, 9))
 
     def test_admin_rejects_non_image_and_oversized_logo(self):
         import io

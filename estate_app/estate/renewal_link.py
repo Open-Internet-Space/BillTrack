@@ -35,6 +35,8 @@ def link_existing_extension(term_id, previous_id, *, approval, performance, move
         raise ValidationError('Move the existing fee only when it is on the second term and the preceding term has no fee.')
     if term_fee and not move_fee and previous.extension_number == 1:
         raise ValidationError('The second extension cannot retain a fee for a further renewal.')
+    if move_fee and previous.notice_governed and term_fee.net_amount != previous.notice_extension_fee:
+        raise ValidationError('The fee amount differs from the preceding term’s saved extension rule. Review the assessment before linking.')
     if move_fee:
         # Change ownership only. The charge ID, assessment, receipts and waiver history are retained.
         EstateCharge.objects.filter(pk=term_fee.pk).update(allotment=previous, updated_at=timezone.now())

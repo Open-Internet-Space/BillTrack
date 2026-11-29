@@ -6,7 +6,7 @@ Choose a new folder on an available drive. Keep it separate from any live BillTr
 
 ## 1. Check what you need
 
-You need Python 3.11 or later, Node.js 20 or later, access to the private source repository and the native libraries WeasyPrint uses to create PDFs. Node.js includes the `npm` command used below. The Windows PDF library setup depends on your computer; get technical help if those libraries are missing.
+You need Python 3.11 or later, Node.js 22.22.2+, 24.15+, or 26+, the BillTrack source archive and the native libraries WeasyPrint uses to create PDFs. Node.js includes the `npm` command used below. The Windows PDF library setup depends on your computer; get technical help if those libraries are missing.
 
 Open **PowerShell** from the Start menu and check:
 
@@ -20,7 +20,7 @@ Each command should print a version. If a command is not recognised, install the
 
 ## 2. Open the correct folder
 
-Download the source ZIP for the branch or release you want from [the BillTrack repository](https://github.com/Open-Internet-Space/BillTrack), or clone it into a new folder. Open the extracted or cloned folder in File Explorer, right-click an empty area, and choose **Open in Terminal**. Use a PowerShell tab.
+Download the source ZIP for [BillTrack v2.1.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0), or clone the repository and check out that release tag in a new folder. Open the extracted or cloned folder in File Explorer, right-click an empty area, and choose **Open in Terminal**. Use a PowerShell tab.
 
 Run:
 
@@ -40,7 +40,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Run these once when setting up the copy. If installation ends with an error, resolve it before continuing.
+These commands install the release’s pinned versions, including Django 5.2.19 LTS. Do not upgrade Django independently. If installation ends with an error, resolve it before continuing.
 
 ## 4. Create this copy's private settings
 
@@ -134,7 +134,7 @@ Configure [backups](BACKUP-RESTORE.md). A developer or administrator should set 
 
 | What you see | What to check |
 | --- | --- |
-| GitHub shows 404 | Sign in with an account that has access to the private repository. |
+| GitHub shows 404 | Check the repository or tag address and use the stable release link above. |
 | A command is not recognised | Check the required tool is installed, then reopen PowerShell. |
 | `manage.py` cannot be found | Return to the chosen application folder. |
 | PDF library errors | Check the Windows WeasyPrint libraries and the path in `.env`. |

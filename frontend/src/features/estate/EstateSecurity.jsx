@@ -37,21 +37,23 @@ export function EstateSecurity({originalAward,term,chain,revision,setModal,user}
       </dl>
       {account.clearance_issues?.length>0&&<details><summary>Matters requiring clearance before a normal refund ({account.clearance_issues.length})</summary><ul>{account.clearance_issues.map((issue,index)=><li key={index}>{issue}</li>)}</ul></details>}
       {user?.is_superuser&&<div className="estate-actions">{Object.entries(actionLabel).map(([action,label])=><button key={action} className="btn-ghost" disabled={action!=='requirement'&&Number(account.held)<=0} onClick={()=>setModal({type:'securityDecision',account,action,chain})}>{label}</button>)}</div>}
-      {account.movements.length?<ul className="estate-history">{account.movements.map(movement=><li key={movement.id}><span>{formatDate(movement.effective_date)} · {movement.kind} · {formatCurrency(movement.amount)} · {movement.reference} · {movement.recorded_by_name}<small>{movement.reason}{movement.operation_id&&` · Operation ${movement.operation_id}`}</small></span></li>)}</ul>:<p>No security receipts or movements recorded.</p>}
+      {account.movements.length?<ul className="estate-history">{account.movements.map(movement=><li key={movement.id}><span>{formatDate(movement.effective_date)} · {movement.kind} · {formatCurrency(movement.amount)} · {movement.reference} · {movement.recorded_by_name}<small>{movement.reason}{movement.transaction_id && ` · Transaction ${movement.transaction_id}`}{movement.operation_id&&` · Operation ${movement.operation_id}`}</small></span></li>)}</ul>:<p>No security receipts or movements recorded.</p>}
     </>}
   </section>;
 }
 
 export function SecurityReceiptForm({account,onSave,onClose}) {
-  const [form,setForm]=useState({original_award:account.id,amount:'',effective_date:today(),reference:'',reason:''});
+  const [form,setForm]=useState({original_award:account.id,amount:'',effective_date:today(),reference:'',transaction_id:'',reason:''});
   const set=key=>value=>setForm(old=>({...old,[key]:value}));
   return <form className="estate-form" aria-label="Security deposit receipt" onSubmit={event=>{event.preventDefault();if(event.currentTarget.reportValidity())onSave(form);}}>
     <h2 id="modal-title">Record deposit receipt · {account.register_label}</h2>
     <p className="payment-guidance">Enter the actual receipt or DD evidence. This adds held security and does not pay a rent bill. Check existing movements before retrying an uncertain save.</p>
     <div className="estate-form-grid">
       <Field id="security-receipt-amount" label="Deposit actually received (₹)" type="number" min="0.01" step="0.01" value={form.amount} onChange={set('amount')} required />
-      <Field id="security-receipt-date" label="Actual receipt date" type="date" max={today()} value={form.effective_date} onChange={set('effective_date')} required />
-      <Field id="security-receipt-reference" label="Actual receipt / DD reference" maxLength={250} value={form.reference} onChange={set('reference')} required />
+      <Field id="security-receipt-date" label="Money Receipt Voucher date" type="date" max={today()} value={form.effective_date} onChange={set('effective_date')} required />
+      <Field id="security-receipt-reference" label="Money Receipt Voucher number / DD reference" maxLength={250} value={form.reference} onChange={set('reference')} required />
+      <Field id="security-receipt-transaction" label="Transaction ID (optional)" maxLength={250}
+        value={form.transaction_id} onChange={set('transaction_id')} />
       <Field id="security-receipt-reason" label="Receipt evidence / reason" maxLength={2000} value={form.reason} onChange={set('reason')} required />
     </div><FormActions onClose={onClose} label="Save deposit receipt" />
   </form>;
@@ -114,9 +116,9 @@ export function SecurityDecisionForm({account,action,chain,onSave,onClose}) {
           {input('pre_order_due_date','Deadline from the offer (optional)',{type:'date',min:form.offer_date || undefined,max:account.allotment_order_date})}
           <p className="payment-guidance estate-wide">If the offer deadline is blank, BillTrack uses the allotment order date as the cutoff.</p>
         </>}
-        {form.timing === 'after' && <p className="payment-guidance estate-wide">The deposit is due seven days after the allotment order date.</p>}
+        {form.timing === 'after' && <p className="payment-guidance estate-wide">The deposit is due {account.post_order_deposit_days ?? 7} calendar days after the allotment order date.</p>}
         {input('initial_monthly_rent','Reviewed initial monthly rent (₹)',{id:'security-initial-rent',type:'number',min:'0.01',step:'0.01',required:true})}
-        {input('required_amount','Approved required deposit (₹; empty proposes three rents rounded up to ₹100)',{type:'number',min:'0.01',step:'0.01'})}
+        {input('required_amount',`Approved required deposit (₹; empty proposes ${account.security_rent_months ?? 3} monthly rents rounded up to a multiple of ₹${account.security_rounding_rupees ?? 100})`,{type:'number',min:'0.01',step:'0.01'})}
         {input('extended_due_date','Approved extended deposit deadline (optional)',{type:'date',max:form.timing === 'before' ? account.allotment_order_date : undefined})}
         {input('extension_reference','Deadline extension approval reference',{maxLength:250,required:Boolean(form.extended_due_date)})}
       </>:<>

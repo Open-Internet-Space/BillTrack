@@ -13,21 +13,23 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 from .serialization import MAX_IMPORT_SIZE, MODELS
-from .serialization import export_bytes
-from .restoration import restore_data
-from .serialization import validate_data
+from .serialization import encode_export
+from .packages import ESTATE_MODELS, MODES, PACKAGES, export_package, import_package, validate_package
 from ..activity.admin import ReasonForm
 from ..activity.context import operation
 from ..activity.deletion import deletion_plan, confirmed
-from ..models import Tenant, SystemSettings
+from django.db.models import F
+from ..models import Tenant
 
 
 class ImportForm(ReasonForm):
     file = forms.FileField(label='BillTrack data export (.json)', widget=forms.FileInput(attrs={'accept': '.json'}))
     mode = forms.ChoiceField(label='Import mode', choices=[
-        ('replace', '1. Replace all data and settings'), ('merge', '2. Merge into existing data'),
+        ('merge', 'Merge into existing data'),
+        ('apply', 'Apply application settings or update email templates'),
+        ('replace', 'Replace data (complete backup or estate records)'),
     ], widget=forms.RadioSelect, initial='merge')
-    confirm = forms.BooleanField(label='I understand that Replace removes current estate records, billing data and settings.',
+    confirm = forms.BooleanField(label='I reviewed the effects of Apply or Replace and confirm the change.',
                                  required=False)
 
     def clean_file(self):
@@ -36,7 +38,7 @@ class ImportForm(ReasonForm):
             raise ValidationError('Choose an export smaller than 25 MB.')
         try:
             data = json.load(upload)
-            self.objects, self.logo = validate_data(data)
+            self.package, self.objects, self.logo = validate_package(data)
         except ValidationError as error:
             raise ValidationError(error.messages) from error
         except (ValueError, UnicodeError, RecursionError) as error:
@@ -45,8 +47,12 @@ class ImportForm(ReasonForm):
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get('mode') == 'replace' and not cleaned.get('confirm'):
-            self.add_error('confirm', 'Confirm replacement before importing, or choose Merge.')
+        mode = cleaned.get('mode')
+        package = getattr(self, 'package', None)
+        if mode and package and mode not in MODES[package]:
+            self.add_error('mode', f'{PACKAGES[package][0]} supports: {", ".join(sorted(MODES[package]))}.')
+        if mode in ('apply', 'replace') and not cleaned.get('confirm'):
+            self.add_error('confirm', 'Confirm the effect before applying or replacing records.')
         return cleaned
 
 
@@ -55,17 +61,20 @@ def check_superuser(request):
         raise PermissionDenied
 
 
-def replacement_plan():
-    return deletion_plan([obj for model in MODELS for obj in model.objects.order_by('pk')])
+def replacement_plan(models=MODELS):
+    return deletion_plan([obj for model in models for obj in model.objects.order_by('pk')])
 
 
 @require_GET
 def export_view(request):
     check_superuser(request)
+    package = request.GET.get('package', 'full')
+    if package not in PACKAGES:
+        raise Http404
     with transaction.atomic():
-        content = export_bytes()
+        content = encode_export(export_package(package))
     response = HttpResponse(content, content_type='application/json')
-    response['Content-Disposition'] = f'attachment; filename="billtrack-data-{timezone.now():%Y%m%dT%H%M%SZ}.json"'
+    response['Content-Disposition'] = f'attachment; filename="billtrack-{package}-{timezone.now():%Y%m%dT%H%M%SZ}.json"'
     return response
 
 
@@ -80,15 +89,22 @@ def transfer_view(request):
             folder = Path(settings.BASE_DIR) / 'backups' / 'admin-imports'
             folder.mkdir(parents=True, exist_ok=True)
             with operation(actor=request.user, source='import', reason=form.cleaned_data['change_reason']), transaction.atomic():
-                if form.cleaned_data['mode'] == 'replace' and not confirmed(request.POST.get('confirmation'),
-                        replacement_plan()):
+                mode = form.cleaned_data['mode']
+                package = form.package
+                # Reserve the writer before comparing the confirmed plan or reading the backup.
+                Tenant.objects.update(active=F('active'))
+                estate_only = package == 'estate'
+                plan_models = ESTATE_MODELS if estate_only else MODELS
+                token_name = 'estate_confirmation' if estate_only else 'confirmation'
+                if mode == 'replace' and not confirmed(request.POST.get(token_name), replacement_plan(plan_models)):
                     raise ValidationError('Review the current replacement effects, select the file again and confirm before replacing records.')
                 # Keep the safety export private, and finish writing it before any deletion.
                 with (folder / f'{backup_id}.json').open('xb') as stream:
-                    stream.write(export_bytes())
-                counts = restore_data(form.objects, form.logo, form.cleaned_data['mode'])
+                    stream.write(encode_export(export_package(package)))
+                counts = import_package(package, form.objects, form.logo, mode, request.user)
             request.session['data_transfer_backup'] = str(backup_id)
-            messages.success(request, f'Import completed: {counts["added"]} records imported; {counts["kept"]} existing records kept.')
+            messages.success(request, f'Import completed. {PACKAGES[package][0]}: {counts["added"]} added, '
+                             f'{counts.get("updated", 0)} updated, {counts["kept"]} kept.')
             return redirect('admin-data-transfer')
         except (ValidationError, DatabaseError, OSError) as error:
             message = (' '.join(error.messages) if isinstance(error, ValidationError)
@@ -98,7 +114,8 @@ def transfer_view(request):
     return TemplateResponse(request, 'admin/data_transfer.html', {
         **admin.site.each_context(request), 'title': 'Export / import data and settings', 'form': form,
         'backup_url': reverse('admin-data-transfer-backup', args=[backup_id]) if backup_id else None,
-        'replacement_plan': plan,
+        'replacement_plan': plan, 'estate_replacement_plan': replacement_plan(ESTATE_MODELS),
+        'packages': PACKAGES,
     })
 
 

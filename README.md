@@ -2,7 +2,7 @@
 
 BillTrack helps estate offices manage allotments, renewals, rent, and collections. Staff can track upcoming expiries, apply rent revisions and holiday waivers, raise invoices and extension fee demands, and record payments and security deposits. The dashboard brings outstanding dues and follow-up actions into view, and the searchable Knowledge Base guides staff through daily workflows.
 
-Estate management, allotment-wise billing and staff guides. See the [changelog](CHANGELOG.md), [estate workflow](docs/ESTATE-WORKFLOW.md), and [extensions and security deposits tutorial](docs/EXTENSIONS-AND-SECURITY-DEPOSITS.md).
+Estate management, allotment-wise billing and staff guides. See the [changelog](CHANGELOG.md), [estate workflow](docs/ESTATE-WORKFLOW.md), [business rules](docs/BILLTRACK-RULES.md), [selective transfer](docs/ADMIN-DATA-TRANSFER.md), and [extensions and security deposits tutorial](docs/EXTENSIONS-AND-SECURITY-DEPOSITS.md).
 
 Superuser corrections and retained before/after snapshots: [Activity log](docs/ACTIVITY-HISTORY.md).
 
@@ -12,14 +12,14 @@ An [Open Internet](https://www.anopeninternet.eu.org/) Project, developed indepe
 
 ## Releases
 
-- **Stable release** — [BillTrack v2.0.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.0.0).
-- **Prerelease** — [BillTrack v2.1.0-rc.1](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0-rc.1) includes Django 5.2 LTS and the latest estate workflows. Follow its [upgrade guide](https://github.com/Open-Internet-Space/BillTrack/blob/v2.1.0-rc.1/docs/UPGRADE-V2.1.md) to try it in a separate installation.
+- **Current stable release** — [BillTrack v2.1.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0). It includes Django 5.2 LTS, configurable estate and billing rules, batch linking of historical bills, and selective transfer packages.
+- **Previous stable release** — [BillTrack v2.0.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.0.0).
 
 ## Deployment scope
 
-BillTrack v2.0.0 is intended for local or access-controlled private installations. Keep the live application, database, uploaded files, credentials, logs, exports, and backups private.
+BillTrack is intended for local or access-controlled private installations. Keep databases, private configuration, uploads, exports and backups with the installation.
 
-**Do not update Django for this release.** Use the tested dependencies in `requirements.txt`, including `Django==4.2.11`. Django 4.2 no longer receives security fixes. Keep BillTrack off the public internet until a separately tested dependency upgrade is available. See the [Django support notice](https://www.djangoproject.com/weblog/2026/apr/07/security-releases/) and [security policy](SECURITY.md).
+BillTrack v2.1.0 pins **Django 5.2.19 LTS**. Install from the selected release’s requirements file and keep its exact pins. **Do not upgrade Django independently.** Move to a newer Django pin through a tested BillTrack update. See the [v2.1 upgrade guide](docs/UPGRADE-V2.1.md) and [security policy](SECURITY.md).
 
 ## Which folder is for what?
 

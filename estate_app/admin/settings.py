@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from ..activity.admin import CorrectionAdminMixin
 from django.contrib import admin
 from django import forms
@@ -7,12 +9,39 @@ from ..models import SystemSettings
 from ..admin_pagination import PaginationAdminMixin
 
 
+class SystemSettingsForm(forms.ModelForm):
+    notice_extension_fee = forms.DecimalField(
+        label='Notice extension fee before tax (₹)', min_value=0, max_value=1000000,
+        max_digits=9, decimal_places=2, help_text='Tax is reviewed on each assessment.')
+
+    notice_interest_rate = forms.DecimalField(label='Notice simple interest rate (% per annum)',
+        min_value=0, max_value=100, max_digits=5, decimal_places=2)
+    notice_annual_increase = forms.DecimalField(label='Annual notice rent increase (%)',
+        min_value=0, max_value=100, max_digits=5, decimal_places=2)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial.setdefault('notice_extension_fee', Decimal(self.instance.notice_extension_fee_paise) / 100)
+        self.initial.setdefault('notice_interest_rate', Decimal(self.instance.notice_interest_basis_points) / 100)
+        self.initial.setdefault('notice_annual_increase', Decimal(self.instance.notice_annual_increase_basis_points) / 100)
+
+
 @admin.register(SystemSettings)
 class SystemSettingsAdmin(CorrectionAdminMixin, PaginationAdminMixin, admin.ModelAdmin):
+    form = SystemSettingsForm
     readonly_fields = ['logo_preview', 'updated_at', 'updated_by']
     formfield_overrides = {models.ImageField: {'widget': forms.FileInput}}
     fieldsets = [
         ('Estate features', {'fields': ['premises_enabled', 'allotment_details_enabled', 'new_signups_enabled', 'bill_email_enabled', 'bill_email_copy_enabled']}),
+        ('Allotment and estate rules', {'fields': [
+            'institute_wait_days', 'institute_billing_cutoff_day', 'offer_deposit_days',
+            'post_order_deposit_days', 'security_refund_review_months',
+            'security_rent_months', 'security_rounding_rupees', 'notice_extension_fee',
+            'vacation_window_months', 'police_verification_days', 'gst_registration_days', 'expiry_alert_days'],
+            'description': 'New terms capture these defaults when saved. The alert window applies to the current dashboard.'}),
+        ('Billing deadlines and notice rules', {'fields': ['legacy_payment_days', 'notice_payment_days', 'notice_interest_rate', 'notice_interest_year_days',
+            'notice_annual_increase', 'notice_annual_increase_month'],
+            'description': 'New legacy bills capture the receipt deadline rule. Notice terms capture payment and interest rules when saved. Original awards set the annual revision rule for their rent schedule.'}),
         ('Letterhead', {'fields': ['letterhead_logo', 'logo_preview', 'letterhead_name',
                                   'letterhead_department', 'letterhead_address']}),
         ('Billed from', {'fields': ['billed_from', 'supplier_gstin', 'place_of_supply']}),
@@ -39,5 +68,8 @@ class SystemSettingsAdmin(CorrectionAdminMixin, PaginationAdminMixin, admin.Mode
         return request.user.is_superuser
 
     def save_model(self, request, obj, form, change):
+        obj.notice_extension_fee_paise = int(form.cleaned_data['notice_extension_fee'] * 100)
+        obj.notice_interest_basis_points = int(form.cleaned_data['notice_interest_rate'] * 100)
+        obj.notice_annual_increase_basis_points = int(form.cleaned_data['notice_annual_increase'] * 100)
         obj.updated_by = request.user
         super().save_model(request, obj, form, change)

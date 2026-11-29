@@ -32,3 +32,9 @@ Develop and test in a separate checkout. The live installation is the folder use
 - [Private repository preparation and review](PUBLICATION-REVIEW.md).
 
 The clean repository has a new database history. Its new-install commands are not an upgrade procedure for the existing office database. Updates for that installation must preserve its original migration history and private information.
+
+## Prerelease guides
+
+- [Upgrade to BillTrack v2.1.0](UPGRADE-V2.1.md)
+- [BillTrack rules reference](BILLTRACK-RULES.md)
+- [Selective export and import](ADMIN-DATA-TRANSFER.md)

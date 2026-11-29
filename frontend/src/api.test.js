@@ -1,7 +1,7 @@
 import API from "./api";
 
-beforeEach(() => { API.logout(); API.onUnauthorized = null; global.fetch = jest.fn(); });
-afterEach(() => { delete global.fetch; API.logout(); API.onUnauthorized = null; jest.useRealTimers(); });
+beforeEach(() => { API.logout(); API.onUnauthorized = null; global.fetch = vi.fn(); });
+afterEach(() => { delete global.fetch; API.logout(); API.onUnauthorized = null; vi.useRealTimers(); });
 
 test('validation messages survive, but server details are replaced with a safe reference', async () => {
   global.fetch.mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({ amount: ['Enter a positive amount'] }) });
@@ -38,28 +38,28 @@ test('charge decision previews are read-only while confirmation remains a financ
 });
 
 test('requests time out after sixty seconds and stop waiting', async () => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   global.fetch.mockImplementation((url, options) => new Promise((resolve, reject) => {
     options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
   }));
   const result = expect(API.get('/tenants/')).rejects.toThrow('60 seconds');
-  jest.advanceTimersByTime(60000);
+  vi.advanceTimersByTime(60000);
   await result;
-  expect(jest.getTimerCount()).toBe(0);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 test('response body downloads are covered by the same timeout', async () => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   global.fetch.mockImplementation(async (url, options) => ({ ok: true, status: 200,
     blob: () => new Promise((resolve, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))) }));
   const result = expect(API.document('/invoice/1/')).rejects.toThrow('60 seconds');
   await Promise.resolve();
-  jest.advanceTimersByTime(60000);
+  vi.advanceTimersByTime(60000);
   await result;
 });
 
 test('only protected-resource 401 responses notify the signed-in app', async () => {
-  API.onUnauthorized = jest.fn();
+  API.onUnauthorized = vi.fn();
   global.fetch.mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'Invalid credentials' }) });
   await expect(API.login('bad', 'bad')).rejects.toThrow('Invalid credentials');
   await expect(API.get('/auth/me/')).rejects.toThrow('sign-in has expired');
@@ -87,24 +87,24 @@ test('failed report downloads do not claim a financial save or create a file', a
 });
 
 test('successful empty delete responses are accepted', async () => {
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
-  jest.spyOn(window, 'prompt').mockReturnValue('Remove duplicate bill');
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(window, 'prompt').mockReturnValue('Remove duplicate bill');
   global.fetch.mockResolvedValueOnce({ok: true, status: 200, json: async () => ({affected: ['Delete bill #1', 'Delete payment #2'], confirmation: 'reviewed-token'})})
     .mockResolvedValueOnce({ ok: true, status: 204 });
   await expect(API.delete('/bills/1/')).resolves.toBeNull();
   expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Delete payment #2'));
   expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toEqual({change_reason: 'Remove duplicate bill', confirmation: 'reviewed-token'});
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 
 test('corrections require a written reason before a network write', async () => {
-  jest.spyOn(window, 'prompt').mockReturnValueOnce('').mockReturnValueOnce('Correct spelling');
+  vi.spyOn(window, 'prompt').mockReturnValueOnce('').mockReturnValueOnce('Correct spelling');
   await expect(API.patch('/tenants/1/', {name: 'Corrected'})).rejects.toThrow('reason');
   expect(global.fetch).not.toHaveBeenCalled();
   global.fetch.mockResolvedValueOnce({ok: true, status: 200, json: async () => ({id: 1})});
   await API.put('/tenants/1/', {name: 'Corrected'});
   expect(JSON.parse(global.fetch.mock.calls[0][1].body).change_reason).toBe('Correct spelling');
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 
 test('HTML downloads and JSON invoice bodies are not mistaken for documents', async () => {
@@ -118,7 +118,7 @@ test('HTML downloads and JSON invoice bodies are not mistaken for documents', as
 
 test('browser download failures are readable and clean up temporary links', async () => {
   const oldCreate = URL.createObjectURL;
-  URL.createObjectURL = jest.fn(() => { throw new Error('private browser details'); });
+  URL.createObjectURL = vi.fn(() => { throw new Error('private browser details'); });
   global.fetch.mockResolvedValue({ ok: true, status: 200,
     blob: async () => new Blob(['PDF'], { type: 'application/pdf' }) });
   try {

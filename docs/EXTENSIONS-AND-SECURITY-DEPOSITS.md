@@ -18,7 +18,7 @@ If the link is blocked, review whether both terms belong to the same allotment, 
 ## Calculate and review a security deposit
 
 1. Open the original award’s **Details → Security deposit → Review security requirement** as a superuser. Enter the **initial monthly rent** and leave **Approved required deposit** blank to calculate it. BillTrack uses three months’ rent rounded up to the next ₹100. An exact multiple of ₹100 stays the same. For example, ₹2,850 × 3 = ₹8,550, which rounds up to ₹8,600.
-2. Choose **Before allotment order** for the usual offer → deposit → final order sequence. Enter the offer date and deadline if known. When the deadline is blank, BillTrack uses the order date as the cutoff. **After allotment order** uses the order date plus seven days.
+2. Choose **Before allotment order** for the usual offer → deposit → final order sequence. Enter the offer date and deadline if known. When the deadline is blank, BillTrack uses the order date as the cutoff. **After allotment order** uses the order date plus the saved interval, normally seven calendar days. See [BillTrack rules reference](BILLTRACK-RULES.md) for related defaults.
 3. In **Approval / actual payment reference**, enter the offer, order, or other document that approves the deposit requirement. Enter the reason, choose **Preview security decision**, and confirm the reviewed amount. **Not reviewed** means there is no saved requirement yet.
 
 ## Record a receipt and carry the deposit forward

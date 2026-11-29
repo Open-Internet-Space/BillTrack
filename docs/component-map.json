@@ -23,7 +23,7 @@
           "role": "Application state, authentication checks, page loading/cache and save coordination; assembles screen/form blocks."
         },
         {
-          "path": "frontend/src/index.js",
+          "path": "frontend/src/index.jsx",
           "symbols": [
             "root"
           ],
@@ -197,7 +197,7 @@
       "parent": "interface",
       "files": [
         {
-          "path": "frontend/public/index.html",
+          "path": "frontend/index.html",
           "symbols": [],
           "role": "Replace source images only when changing the approved brand assets. Rebuild React and collect static files after changing frontend assets."
         },
@@ -241,6 +241,11 @@
             "me_view"
           ],
           "role": "Sign-in endpoints, TOTP validation, recovery budget and password-reset view."
+        },
+        {
+          "path": "estate_app/templatetags/account_features.py",
+          "symbols": [],
+          "role": "Read account feature settings in templates."
         }
       ],
       "tests": [
@@ -571,6 +576,18 @@
             "BillForm"
           ],
           "role": "BillForm handles single/bulk entry; BillEditForm edits amounts; BillDispatchForm handles receipt/dispatch details."
+        },
+        {
+          "path": "frontend/src/features/bills/RentEntryFields.jsx",
+          "symbols": [],
+          "role": "Enter flat or area-based rent when preparing a bill."
+        },
+        {
+          "path": "frontend/src/features/bills/BulkBillLinkForm.jsx",
+          "symbols": [
+            "BulkBillLinkForm"
+          ],
+          "role": "Select a term and review a historical bill-linking batch before confirming."
         }
       ],
       "tests": [],
@@ -603,6 +620,11 @@
             "Payments"
           ],
           "role": "The register displays/filter payments; the model and viewset update balances and enforce delete permissions."
+        },
+        {
+          "path": "frontend/src/features/payments/BillReceipts.jsx",
+          "symbols": [],
+          "role": "Show receipts linked to a bill and open the receipt editor."
         }
       ],
       "tests": [
@@ -783,6 +805,21 @@
             "selected_invoice_contexts"
           ],
           "role": "Selected-bill ordering and grouping into individual or consolidated invoices."
+        },
+        {
+          "path": "estate_app/templates/invoices/extension_fee_demand.html",
+          "symbols": [],
+          "role": "Render the extension fee demand on the invoice letterhead."
+        },
+        {
+          "path": "estate_app/templates/invoices/individual/recipient.html",
+          "symbols": [],
+          "role": "Render the billed-to details."
+        },
+        {
+          "path": "frontend/src/shared/printDocument.js",
+          "symbols": [],
+          "role": "Open generated documents in the browser for printing."
         }
       ],
       "tests": [
@@ -1314,6 +1351,15 @@
           "path": "estate_app/templates/admin/estate_app/bill/change_form.html",
           "symbols": [],
           "role": "Open the superuser historical bill review."
+        },
+        {
+          "path": "estate_app/data_transfer/packages.py",
+          "symbols": [
+            "export_package",
+            "validate_package",
+            "import_package"
+          ],
+          "role": "Validation, scope and import modes for selective transfer packages."
         }
       ],
       "tests": [
@@ -1453,6 +1499,11 @@
           "path": "start_billtrack.bat",
           "symbols": [],
           "role": "Settings, URL handlers, WSGI, app registration and launch scripts control runtime configuration and serving."
+        },
+        {
+          "path": "frontend/vite.config.mjs",
+          "symbols": [],
+          "role": "Build the React assets for Django and configure the loopback development server."
         }
       ],
       "tests": [
@@ -1533,6 +1584,86 @@
           "path": "estate_app/migrations/__init__.py",
           "symbols": [],
           "role": "Migration package."
+        },
+        {
+          "path": "estate_app/migrations/0018_premises_labels.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0019_allotment_register_terms.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0020_premises_feature_toggle.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0021_allotment_rent_basis.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0022_incomplete_contract_drafts.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0023_communication_feature_switches.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0024_email_draft_bcc.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0025_demand_of_dues_template.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0026_optional_allotment_details.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0027_renewal_deposit_carry_forward.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0028_security_deposit_timing.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0029_allotment_exception_reason.py",
+          "symbols": [],
+          "role": "Apply the historical schema or data change documented by the migration name."
+        },
+        {
+          "path": "estate_app/migrations/0030_allotment_documents_billing_start.py",
+          "symbols": [],
+          "role": "Record allotment documents and first billing dates."
+        },
+        {
+          "path": "estate_app/migrations/0031_configurable_estate_rules.py",
+          "symbols": [],
+          "role": "Save configurable allotment defaults and estate rule snapshots."
+        },
+        {
+          "path": "estate_app/migrations/0032_configurable_deposit_and_extension_fees.py",
+          "symbols": [],
+          "role": "Add configurable deposit calculations and extension fees."
+        },
+        {
+          "path": "estate_app/migrations/0033_configurable_billing_rules.py",
+          "symbols": [],
+          "role": "Add billing policy settings and saved legacy payment windows."
         }
       ],
       "tests": [],
@@ -2314,6 +2445,21 @@
             "SecurityDecisionForm"
           ],
           "role": "Original-award deposit liability, actual receipts and signed financial review forms with fresh eligible debts."
+        },
+        {
+          "path": "estate_app/estate/renewal_link.py",
+          "symbols": [],
+          "role": "Link an existing term as an extension of its original award."
+        },
+        {
+          "path": "frontend/src/features/estate/LinkExtensionForm.jsx",
+          "symbols": [],
+          "role": "Review and link a saved term as an extension."
+        },
+        {
+          "path": "frontend/src/features/estate/PremisesPage.jsx",
+          "symbols": [],
+          "role": "List and manage premises when the feature is enabled."
         }
       ],
       "tests": [
@@ -2324,7 +2470,8 @@
         "estate_app/tests/test_estate_charges.py",
         "frontend/src/features/estate/charges.test.jsx",
         "estate_app/tests/test_estate_security.py",
-        "frontend/src/features/estate/security.test.jsx"
+        "frontend/src/features/estate/security.test.jsx",
+        "estate_app/tests/test_billing_commencement.py"
       ],
       "settings": "Server business date uses Asia/Kolkata. See docs/ESTATE-WORKFLOW.md for staff procedures.",
       "caution": "Contract expiry is separate from physical vacancy. Preserve protected financial ownership, renewal lineage and explicit approval. Deposit settlement and complete estate restore remain in the sequential implementation ledger."

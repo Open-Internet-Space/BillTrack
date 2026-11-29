@@ -25,7 +25,7 @@ const choose = (select, value) => {
 
 async function signedInApp(extraFetch) {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  global.fetch = jest.fn(async (url, options = {}) => {
+  global.fetch = vi.fn(async (url, options = {}) => {
     const override = extraFetch?.(url, options);
     if (override) return override;
     const data = url.includes("/auth/me/") ? { username: "tester" }

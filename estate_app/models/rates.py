@@ -54,10 +54,10 @@ class RentRevision(models.Model):
         for previous, current in zip(rows, rows[1:]):
             if previous.effective_date == current.effective_date:
                 raise ValidationError({'effective_date': 'This award already has a rate for this effective date.'})
-            due = annual_revisions(previous.rate, previous.effective_date, current.effective_date, flat=flat)
+            due = annual_revisions(previous.rate, previous.effective_date, current.effective_date, flat=flat, **self.original_award.notice_rent_rule)
             if not current.exception_reference.strip() and (len(due) != 1
                     or current.effective_date != due[0]['effective_date'] or current.rate != due[0]['rate']):
-                raise ValidationError('Approve the next 5% April revision in order, or record an authorized exception reference.')
+                raise ValidationError('Approve the next scheduled annual revision in order, or record an authorized exception reference.')
 
     def save(self, *args, **kwargs):
         using = kwargs.get('using') or router.db_for_write(type(self), instance=self)

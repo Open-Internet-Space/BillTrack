@@ -41,6 +41,40 @@ class LegacyReviewTests(TestCase):
         self.assertTrue(self.confirm(preview).json()['already_applied'])
         self.assertEqual(ActivityEntry.objects.filter(reason=self.link['reason']).count(), 1)
 
+    def test_bulk_link_preserves_bills_and_receipts_and_rejects_a_stale_batch(self):
+        other = Bill.objects.create(tenant=self.term.tenant, month=7, year=2026, rent=900,
+                                    issue_date=dt.date(2026, 7, 5))
+        bills = Bill.objects.filter(pk__in=[self.bill.pk, other.pk]).order_by('pk')
+        preview_url = '/api/bills/link-selected-preview/'
+        confirm_url = '/api/bills/link-selected-confirm/'
+        request = {'bill_ids': [self.bill.pk, other.pk], 'allotment': self.term.pk, 'reason': self.link['reason']}
+        before = list(bills.values())
+        first = self.api.post(preview_url, request, format='json')
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(len(first.json()['bills']), 2)
+        self.assertEqual(list(bills.values()), before)
+        Payment.objects.create(bill=other, amount=50, payment_date=dt.date(2026, 7, 7))
+        stale = self.api.post(confirm_url, {'confirmation': first.json()['confirmation']}, format='json')
+        self.assertEqual(stale.status_code, 400, stale.content)
+        self.assertEqual(bills.filter(allotment__isnull=True).count(), 2)
+
+        receipts = list(Payment.objects.order_by('pk').values())
+        before = list(bills.values())
+        review = self.api.post(preview_url, request, format='json')
+        self.assertEqual(review.status_code, 200, review.content)
+        token = {'confirmation': review.json()['confirmation']}
+        self.assertEqual(self.api.post(confirm_url, token, format='json').json(), {'linked_count': 2})
+        self.assertEqual(self.api.post(confirm_url, token, format='json').json(), {'linked_count': 0})
+        self.assertEqual(list(bills.values()), [
+            row | {'allotment_id': self.term.pk, 'billing_category': 'allotment'} for row in before
+        ])
+        self.assertEqual(list(Payment.objects.order_by('pk').values()), receipts)
+        self.assertEqual(ActivityEntry.objects.filter(reason=self.link['reason'], actor_id=self.boss.pk).count(), 2)
+
+        self.api.force_authenticate(User.objects.create_user('bulk-staff', is_staff=True))
+        self.assertEqual(self.api.post(preview_url, request, format='json').status_code, 403)
+        self.assertEqual(self.api.post(confirm_url, token, format='json').status_code, 403)
+
     def test_conversion_preserves_receipts_and_previews_new_deadline(self):
         self.assertEqual(self.confirm(self.review(self.link)).status_code, 200)
         receipts = list(Payment.objects.values())

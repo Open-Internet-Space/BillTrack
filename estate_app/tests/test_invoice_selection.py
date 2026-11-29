@@ -59,7 +59,7 @@ class InvoicePrintSelectionTests(TestCase):
         tenant = self.first.tenant
         tenant.allotment_description = description
         tenant.save(update_fields=['allotment_description'])
-        expected = '<div class="meta-line"><span class="recipient-name">Print Tenant</span></div>' \
+        expected = '<div class="meta-line"><span class="recipient-name">M/s Print Tenant</span></div>' \
                    '<div class="meta-line"><span class="recipient-description">' \
                    'Service counter &lt;East&gt; &amp; Annexe</span></div>'
         for response in (
@@ -101,4 +101,3 @@ class InvoicePrintSelectionTests(TestCase):
         for response in (self.print_selected(self.first), self.print_selected(self.first, self.second)):
             self.assertContains(response, expected)
             self.assertNotContains(response, '12% p.a.')
-            self.assertNotContains(response, 'M/s Print Tenant')
