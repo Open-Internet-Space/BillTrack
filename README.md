@@ -12,7 +12,7 @@ An [Open Internet](https://www.anopeninternet.eu.org/) Project, developed indepe
 
 ## Screenshot demo
 
-Preview the Dashboard, Bills register and Compliance workspace using fictional allotments and transactions.
+Explore 25 screenshots of BillTrack, from allotments and rent revisions to billing, collections, compliance and administration. The gallery uses fictional records.
 
 [![BillTrack dashboard showing collection totals, upcoming allotment expiries and outstanding bills](docs/images/demo/dashboard.png)](docs/DEMO.md)
 
