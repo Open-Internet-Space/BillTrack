@@ -129,10 +129,18 @@ export function EstatePage({ context, revision, setModal, onOpenBills, onBack, u
           <EstateCharges term={selectedTerm} revision={revision} setModal={setModal} user={user} initialCharge={selection.charge}
             showToast={showToast} onDelete={onDeleteCharge} deleting={deleting} />
           <EstateSecurity originalAward={originalAward} term={selectedTerm} chain={state.terms.filter(term=>(term.original_award_id||term.id)===originalAward)} revision={revision} setModal={setModal} user={user} />
-          <h3>Documents and conditions</h3>
+          <div className="section-heading"><h3>Documents and conditions</h3>
+            <button className="btn-ghost" onClick={() => setModal({ type: 'requirementAction', term: selectedTerm })}>Add requirement</button>
+          </div>
           {requirements.length ? <ul className="estate-history">{requirements.map(item => <li key={item.id}>
             <span>{item.kind_label || item.kind} · {item.status.replaceAll('_', ' ')} · Due {item.action_due_date ? formatDate(item.action_due_date) : item.kind === 'food' ? 'before food sales' : '—'}</span>
-            <button className="btn-ghost" onClick={() => setModal({ type: 'estateRequirement', data: item })}>Update evidence</button></li>)}</ul> : <p>No conditions recorded on this term. Review the original award for renewal evidence.</p>}
+            {item.unresolved_issue && <p>{item.unresolved_issue}</p>}
+            <div className="row-actions">
+              <button className="btn-ghost" onClick={() => setModal({ type: 'estateRequirement', data: item })}>Update evidence</button>
+              {(item.applicable || item.unresolved_issue) && <button className="btn-ghost" onClick={() => setModal({ type: 'requirementAction', data: item })}>
+                {item.unresolved_issue ? 'Edit shortfall' : 'Flag non-compliance'}
+              </button>}
+            </div></li>)}</ul> : <p>No conditions recorded on this term. Review the original award for renewal evidence.</p>}
         </section>}
       </>}
   </div>;

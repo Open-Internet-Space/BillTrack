@@ -1680,6 +1680,11 @@
           "path": "estate_app/migrations/0034_allotment_compliance.py",
           "symbols": ["seed_current_requirements"],
           "role": "Add compliance evidence fields and seed missing current-term requirements."
+        },
+        {
+          "path": "estate_app/migrations/0035_requirement_details.py",
+          "symbols": [],
+          "role": "Store names for additional compliance requirements and refresh audit tracking."
         }
       ],
       "tests": [],
@@ -2312,7 +2317,7 @@
           "symbols": [
             "CompliancePage"
           ],
-          "role": "Compliance requirements, evidence actions and filters in the staff workspace."
+          "role": "Compliance requirements, evidence, shortfall actions and filters in the staff workspace."
         },
         {
           "path": "frontend/src/features/estate/EstateForms.jsx",

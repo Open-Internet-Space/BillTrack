@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Dashboard opens with a summary and compact due-item data, so sign-in no longer waits for the full bills and allottee registers. Registers load when opened, with their existing filters and refresh controls. The first dashboard read also handles the default penalty rate when no settings row has been saved.
+- Staff can add named compliance requirements to an allotment term, flag non-compliance, revise a shortfall, or mark it resolved. Admin lists the shortfall alongside each requirement and links directly to its editable record. The audit history records the written reasons.
+- Public BillTrack adds migration `0035_requirement_details` for the optional requirement title. Existing compliance, billing and payment records are preserved.
+
 - Added a frontend **Compliance** dashboard with GSTIN and FSSAI evidence tracking, configurable submission intervals, and performance review due two calendar months before each term ends. New terms and live-term upgrades receive default requirements. Historical police verification records stay in Admin.
 - Added a verified full-setup Windows ZIP with runtime, configuration, uploaded data and a consistent SQLite snapshot. After publishing and testing a successful archive, the tool removes recognised full-backup ZIPs older than 72 hours.
 - Updated the estate, API, Knowledge Base, setup and recovery guides. The public BillTrack migration is `0034_allotment_compliance`. The historical office lineage uses its matching migration.

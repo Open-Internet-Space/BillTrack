@@ -30,7 +30,7 @@ async function signedInApp(extraFetch) {
     if (override) return override;
     const data = url.includes("/auth/me/") ? { username: "tester" }
       : url.includes("/auth/") ? { token: "test-token", user: { username: "tester" } }
-      : url.includes("/dashboard/") ? { total_billed: 100, total_outstanding: 100 }
+      : url.includes("/dashboard/") ? { total_billed: 100, total_outstanding: 100, active_tenants: 1, attention_bills: [sampleBill] }
       : url.includes("/tenants/") ? [sampleTenant]
       : url.includes("/bills/") ? [sampleBill] : [];
     return { ok: true, json: async () => data };

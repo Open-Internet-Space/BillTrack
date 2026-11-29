@@ -896,6 +896,7 @@ Migrations are an ordered history, not the place to change current business logi
 | [estate_app/migrations/0032_configurable_deposit_and_extension_fees.py](../estate_app/migrations/0032_configurable_deposit_and_extension_fees.py) |  | Add configurable deposit calculations and extension fees. |
 | [estate_app/migrations/0033_configurable_billing_rules.py](../estate_app/migrations/0033_configurable_billing_rules.py) |  | Add billing policy settings and saved legacy payment windows. |
 | [estate_app/migrations/0034_allotment_compliance.py](../estate_app/migrations/0034_allotment_compliance.py) | `seed_current_requirements` | Add compliance evidence fields and seed missing current-term requirements. |
+| [estate_app/migrations/0035_requirement_details.py](../estate_app/migrations/0035_requirement_details.py) |  | Store names for additional compliance requirements and refresh audit tracking. |
 
 **Settings first:** No administrator setting; edit the indicated source.
 
@@ -1113,7 +1114,7 @@ Shop identity, allotment and renewal history, compliance, billing, charges, depo
 | [estate_app/estate/api.py](../estate_app/estate/api.py) | `ShopSerializer`, `AllotmentSerializer`, `RequirementSerializer`, `EstateViewSet`, `ShopViewSet`, `AllotmentViewSet`, `RequirementViewSet`, `EstateAttentionView`, `allotment_queryset`, `RentRevisionSerializer`, `RentRevisionViewSet` | Authenticated audited CRUD and paginated administrative attention; model validation is shared with Admin. |
 | [estate_app/admin/estate.py](../estate_app/admin/estate.py) | `ShopAdmin`, `AllotmentAdmin`, `RequirementAdmin`, `RentRevisionAdmin` | Estate Admin searches, protected history and server-owned document verifier identity. |
 | [frontend/src/features/estate/EstatePage.jsx](../frontend/src/features/estate/EstatePage.jsx) | `EstatePage` | Searchable shop/term tables, history/details, contractual versus physical status and evidence navigation. |
-| [frontend/src/features/estate/CompliancePage.jsx](../frontend/src/features/estate/CompliancePage.jsx) | `CompliancePage` | Compliance requirements, evidence actions and filters in the staff workspace. |
+| [frontend/src/features/estate/CompliancePage.jsx](../frontend/src/features/estate/CompliancePage.jsx) | `CompliancePage` | Compliance requirements, evidence, shortfall actions and filters in the staff workspace. |
 | [frontend/src/features/estate/EstateForms.jsx](../frontend/src/features/estate/EstateForms.jsx) | `ShopForm`, `AllotmentForm`, `RequirementForm`, `RentRevisionForm` | Accessible record, renewal and evidence forms integrated with the shared save/error modal. |
 | [frontend/src/features/estate/EstateAttention.jsx](../frontend/src/features/estate/EstateAttention.jsx) | `EstateAttention`, `attentionLabel` | Dashboard estate actions with business as-of date, pagination and direct record navigation. |
 | [frontend/src/features/estate/estate.css](../frontend/src/features/estate/estate.css) |  | Estate table/form/detail styling and dashboard space for attention without clipping collection lists. |

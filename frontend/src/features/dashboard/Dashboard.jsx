@@ -2,7 +2,8 @@ import Pagination, { usePagination } from "../../Pagination";
 import RefreshButton from "../../RefreshButton";
 import { formatCurrency, formatDate } from "../../shared/format.js";
 
-export function Dashboard({ stats, bills, tenants, onOpenBills, refresh, refreshing, estateAttention }) {
+export function Dashboard({ stats, onOpenBills, refresh, refreshing, estateAttention }) {
+  const bills = stats.attention_bills || [];
   const billed = Number(stats.total_billed || 0);
   const collected = Number(stats.total_collected || 0);
   const outstanding = Number(stats.total_outstanding || 0);
@@ -34,7 +35,7 @@ export function Dashboard({ stats, bills, tenants, onOpenBills, refresh, refresh
       <div className="page-toolbar" style={{ display: "flex", justifyContent: "space-between", alignItems: "end", marginBottom: 24 }}>
         <h1 className="page-title">Dashboard</h1>
         <div className="toolbar-actions" style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <span style={{ color: "#8b949e", fontSize: 13 }}>{tenants.filter(t => t.active).length} active allottees</span>
+          <span style={{ color: "#8b949e", fontSize: 13 }}>{stats.active_tenants ?? 0} active allottees</span>
           <RefreshButton onRefresh={refresh} busy={refreshing} />
         </div>
       </div>

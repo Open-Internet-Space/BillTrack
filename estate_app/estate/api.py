@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from django.utils import timezone
 
 from ..activity.api import AuditedViewSetMixin
-from ..activity.context import operation
+from ..activity.context import current_operation, operation
 from ..models import Allotment, AllotmentRequirement, RentRevision, SecurityMovement, Shop, SystemSettings
 from .security import SECURITY_FIELDS
 from .renewal_link import link_existing_extension
@@ -140,7 +140,7 @@ class AllotmentSerializer(serializers.ModelSerializer):
 class RequirementSerializer(serializers.ModelSerializer):
     status = serializers.ReadOnlyField()
     action_due_date = serializers.DateField(read_only=True)
-    kind_label = serializers.CharField(source='get_kind_display', read_only=True)
+    kind_label = serializers.CharField(source='requirement_label', read_only=True)
     register_label = serializers.CharField(source='allotment.register_label', read_only=True)
     tenant_name = serializers.CharField(source='allotment.tenant.name', read_only=True)
 
@@ -150,7 +150,7 @@ class RequirementSerializer(serializers.ModelSerializer):
         read_only_fields = ['verified_by']
 
     def validate(self, attrs):
-        if 'verified_on' in attrs:
+        if 'verified_on' in attrs and (self.instance is None or attrs['verified_on'] != self.instance.verified_on):
             attrs['verified_by'] = self.context['request'].user if attrs['verified_on'] else None
         instance = self.instance or AllotmentRequirement()
         from copy import copy
@@ -205,6 +205,14 @@ class AllotmentViewSet(EstateViewSet):
     ordering_fields = ['start_date', 'end_date', 'created_at']
     ordering = ['tenant__name', '-start_date']
 
+    @action(detail=False, methods=['get'], url_path='requirement-terms')
+    def requirement_terms(self, request):
+        terms = Allotment.objects.select_related('tenant', 'shop').order_by('tenant__name', '-start_date', 'pk')
+        page = self.paginate_queryset(terms)
+        rows = [{'id': term.pk, 'register_label': term.register_label, 'award_reference': term.award_reference,
+                 'start_date': term.start_date, 'end_date': term.effective_end} for term in page]
+        return self.get_paginated_response(rows)
+
     @action(detail=True, methods=['post'], url_path='link-extension')
     def link_extension(self, request, pk=None):
         if not request.user.is_superuser:
@@ -229,9 +237,17 @@ class RequirementViewSet(EstateViewSet):
     queryset = AllotmentRequirement.objects.exclude(kind='police').select_related('allotment__shop', 'allotment__tenant', 'verified_by')
     serializer_class = RequirementSerializer
     filterset_fields = ['allotment', 'kind', 'applicable']
-    search_fields = ['allotment__shop__code', 'allotment__tenant__name', 'submission_reference', 'unresolved_issue']
+    search_fields = ['allotment__shop__code', 'allotment__tenant__name', 'submission_reference', 'condition_title', 'unresolved_issue']
     ordering_fields = ['due_date', 'created_at']
     ordering = ['due_date', 'pk']
+
+    def perform_create(self, serializer):
+        reason = self.request.data.get('change_reason')
+        if serializer.validated_data['kind'] == 'other' or reason is not None:
+            if not isinstance(reason, str) or not reason.strip() or len(reason) > 2000:
+                raise serializers.ValidationError({'change_reason': 'Enter a written reason (maximum 2000 characters).'})
+            current_operation.get()['reason'] = reason.strip()
+        super().perform_create(serializer)
 
 
 class RentRevisionSerializer(serializers.ModelSerializer):
@@ -326,7 +342,7 @@ class EstateAttentionView(ListAPIView):
             if (requirement.unresolved_issue or requirement.kind == 'food'
                     or (requirement.action_due_date and requirement.action_due_date <= today)):
                 rows.append({'kind': 'requirement', 'requirement': requirement.pk,
-                    'requirement_kind': requirement.kind, 'requirement_label': requirement.get_kind_display(),
+                    'requirement_kind': requirement.kind, 'requirement_label': requirement.requirement_label,
                     'allotment': requirement.allotment_id,
                     'register_label': requirement.allotment.register_label,
                     'tenant': requirement.allotment.tenant_id, 'tenant_name': requirement.allotment.tenant.name,

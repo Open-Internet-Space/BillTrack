@@ -32,6 +32,11 @@ Clear **Enable Premises** and save to hide its controls and availability alerts.
 
 Open **Compliance** in the sidebar to search requirements, filter by type or status, and select **Update evidence**. The same records appear under **Documents and conditions** in an allotment's term history. Record the submission date and file reference before verifying it.
 
+- **Add requirement** to record an additional named condition, such as a fire inspection report. Select the allotment term, enter the title, and optionally enter the Institute deadline and an existing shortfall. Opening the form from term history preselects the term. New terms already receive the standard GSTIN, FSSAI and performance requirements.
+- **Flag non-compliance** on an applicable requirement to describe what's missing and record the reason. The row shows **Non-compliant**, displays the shortfall, and appears in estate attention.
+- **Edit shortfall** to correct its wording or select **Mark this shortfall resolved** after reviewing the evidence. Clearing the shortfall leaves the requirement and its evidence in place. The status returns to the value that follows from the existing evidence and deadline.
+- In **Admin → Allotment requirements**, click the requirement or its **Compliance shortfall**. Edit the shortfall and save with a reason. Clear the field when the issue is resolved. Use **Add allotment requirement** and **Other condition** for an additional named requirement.
+
 - **GSTIN evidence** stays applicable. Choose **GST registration certificate** or **Documented basis for non-registration** and record the supporting file by the Institute's deadline. An existing GSTIN in the allottee profile does not verify the certificate.
 - **FSSAI licence or registration** starts as applicable. Confirm that food is sold or planned and enter the planned or actual start date when known. A separate Institute date tracks document submission. The dashboard uses the earlier known date, and evidence recorded after that date is marked late when verified. For a non-food allotment, clear applicability and record the reason.
 - **Performance review** is due two calendar months before the effective term end. A changed end date updates the calculated review date.

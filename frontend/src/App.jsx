@@ -27,7 +27,7 @@ import { CompliancePage } from "./features/estate/CompliancePage";
 import { EstateAttention } from "./features/estate/EstateAttention.jsx";
 import { ChargeForm, ChargePaymentForm, ChargeDecisionForm } from './features/estate/EstateCharges';
 import { SecurityReceiptForm, SecurityDecisionForm } from './features/estate/EstateSecurity';
-import { ShopForm, AllotmentForm, RequirementForm, RentRevisionForm } from "./features/estate/EstateForms.jsx";
+import { ShopForm, AllotmentForm, RequirementActionForm, RequirementForm, RentRevisionForm } from "./features/estate/EstateForms.jsx";
 import "./features/estate/estate.css";
 
 const initialNavigation = { entries: [{ page: "dashboard", context: null }], index: 0 };
@@ -133,8 +133,8 @@ export default function App() {
       const age = Date.now() - loaded.current[resource];
       return !loaded.current[resource] || age < 0 || age >= 30000;
     };
-    const needsTenants = stale("tenants") || page === "dashboard";
-    const needsBills = ["dashboard", "bills", "adjustments", "penalty"].includes(page) && (stale("bills") || page === "dashboard");
+    const needsTenants = !["dashboard", "compliance"].includes(page) && stale("tenants");
+    const needsBills = ["bills", "adjustments", "penalty"].includes(page) && stale("bills");
     const needsPayments = ["payments", "adjustments"].includes(page) && stale("payments");
     setLoadState({ loading: needsTenants || needsBills || needsPayments || page === "dashboard", error: "" });
     Promise.all([
@@ -272,7 +272,7 @@ export default function App() {
         {page !== "knowledge" && loadState.loading && <div role="status" className="card">Loading current records…</div>}
         {page !== "knowledge" && loadState.error && <div role="alert" className="card load-error"><p>{loadState.error}</p><button className="btn-primary" onClick={refreshData}>Retry</button></div>}
         <div hidden={loadState.loading || Boolean(loadState.error)}>
-        {page === "dashboard" && stats && <Dashboard stats={stats} bills={bills} tenants={tenants} onOpenBills={openBills} refresh={refreshData} refreshing={loadState.loading} estateAttention={<EstateAttention onOpenBills={openBills} refreshKey={revision} onOpen={openEstate} premisesEnabled={user.premises_enabled} expiryDays={user.estate_rules?.expiry_alert_days} />} />}
+        {page === "dashboard" && stats && <Dashboard stats={stats} onOpenBills={openBills} refresh={refreshData} refreshing={loadState.loading} estateAttention={<EstateAttention onOpenBills={openBills} refreshKey={revision} onOpen={openEstate} premisesEnabled={user.premises_enabled} expiryDays={user.estate_rules?.expiry_alert_days} />} />}
         {page === "allotments" && <>
           {estateContext?.premises && user.premises_enabled && <PremisesPage
             revision={revision} selectedId={estateContext.premisesId} setModal={setModal}
@@ -296,6 +296,8 @@ export default function App() {
         {page === "penalty" && <PenaltyPage bills={bills} tenants={tenants} refresh={refreshData} refreshing={loadState.loading} />}
         {page === "drafts" && user.bill_email_copy_enabled !== false && <EmailDrafts key={index} context={draftContext} tenants={tenants} onDirty={setDraftDirty} onBusy={setDraftBusy} />}
         {page === "compliance" && <CompliancePage revision={revision} onOpenAllotment={openEstate}
+          onAdd={() => setModal({ type: 'requirementAction' })}
+          onFlag={data => setModal({ type: 'requirementAction', data })}
           onEdit={data => setModal({ type: 'estateRequirement', data })} />}
         {page === "reports" && <Reports api={API} tenants={tenants} refresh={refreshData} />}
         </div>
@@ -331,6 +333,12 @@ export default function App() {
             if (modal.data) await API.patch(`/allotments/${modal.data.id}/`, data); else await API.post('/allotments/', data);
             refreshData(); showToast('Allotment saved');
           })} />}
+          {modal.type === 'requirementAction' && <RequirementActionForm requirement={modal.data} term={modal.term}
+            onClose={closeModal} onSave={data => saveModal(async () => {
+              if (modal.data) await API.patch(`/allotment-requirements/${modal.data.id}/`, data);
+              else await API.post('/allotment-requirements/', data);
+              refreshData(); showToast(modal.data ? 'Compliance shortfall updated' : 'Requirement added');
+            })} />}
           {modal.type === 'estateRequirement' && <RequirementForm requirement={modal.data} onClose={closeModal} onSave={data => saveModal(async () => {
             await API.patch(`/allotment-requirements/${modal.data.id}/`, data);
             refreshData(); showToast('Requirement evidence saved');

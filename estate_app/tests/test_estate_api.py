@@ -311,6 +311,26 @@ class EstateApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.data['verified_by'], self.user.pk)
 
+    def test_custom_requirement_shortfall_can_be_created_revised_and_resolved(self):
+        term = self.create_term()
+        url = '/api/allotment-requirements/'
+        created = self.api.post(url, {'allotment': term['id'], 'kind': 'other',
+            'condition_title': 'Fire safety clearance', 'change_reason': 'Record office condition',
+            'unresolved_issue': 'Inspection report missing'}, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual((created.data['kind_label'], created.data['status']), ('Fire safety clearance', 'issue'))
+        detail = f"{url}{created.data['id']}/"
+        revised = self.api.patch(detail, {'unresolved_issue': 'Signed report missing',
+            'change_reason': 'Clarify the shortfall'}, format='json')
+        self.assertEqual(revised.status_code, 200, revised.data)
+        self.assertEqual(revised.data['unresolved_issue'], 'Signed report missing')
+        self.client.force_login(self.user)
+        change = self.client.get(f"/admin/estate_app/allotmentrequirement/{created.data['id']}/change/")
+        self.assertContains(change, 'Compliance shortfall')
+        resolved = self.api.patch(detail, {'unresolved_issue': '', 'change_reason': 'Report filed'}, format='json')
+        self.assertEqual(resolved.status_code, 200, resolved.data)
+        self.assertEqual(resolved.data['status'], 'pending')
+
     def test_compliance_validation_and_food_deadline(self):
         term = self.create_term()
         response = self.api.get(f"/api/allotment-requirements/?allotment={term['id']}")

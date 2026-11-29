@@ -39,7 +39,17 @@ class BillReadPerformanceTests(TestCase):
             response = self.client.get('/api/dashboard/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['total_outstanding'], 800.0)
+        self.assertEqual(len(response.data['attention_bills']), 8)
+        self.assertEqual(response.data['attention_bills'][0]['balance_due'], Decimal('100.00'))
+        self.assertEqual(response.data['attention_bills'][0]['payment_days_overdue'], 10)
+        self.assertEqual(response.data['active_tenants'], 1)
         self.assertLessEqual(len(queries), 8)
+
+    def test_dashboard_first_read_uses_decimal_default_penalty(self):
+        SystemSettings.objects.all().delete()
+        response = self.client.get('/api/dashboard/')
+        self.assertEqual(response.status_code, 200)
+        self.assertGreater(response.data['total_penalty'], 0)
 
     def test_settings_changes_are_visible_on_the_next_request(self):
         self.settings.penalty_rate_pa = Decimal('12.00')

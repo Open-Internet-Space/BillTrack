@@ -61,7 +61,8 @@ test("receipt confirmation calculates five days and sends the actual receipt dat
 
 test("pending receipt stays visible in bills but is absent from upcoming due dates", async () => {
   const { container, close } = await signedInApp(url => url.includes('/bills/')
-    ? Promise.resolve({ ok: true, json: async () => [{ ...sampleBill, issue_date: null, receipt_status: 'Pending Receipt' }] }) : null);
+    ? Promise.resolve({ ok: true, json: async () => [{ ...sampleBill, issue_date: null, receipt_status: 'Pending Receipt' }] })
+    : url.includes('/dashboard/') ? Promise.resolve({ ok: true, json: async () => ({ attention_bills: [] }) }) : null);
   try {
     expect(container.querySelector('[aria-label="Upcoming due dates"]').textContent).toContain('No upcoming due dates');
     await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Bills').click());

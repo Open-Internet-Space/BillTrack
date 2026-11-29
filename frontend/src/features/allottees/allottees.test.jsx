@@ -176,8 +176,8 @@ test("dashboard lists paginate all overdue allottees and upcoming bills", async 
     due_date: '2026-01-01' })).concat(Array.from({ length: 12 }, (_, index) => ({
       ...sampleBill, id: index + 25, tenant: index + 25, tenant_name: `Upcoming ${index + 1}`,
     })));
-  const { container, close } = await signedInApp(url => url.includes('/bills/')
-    ? Promise.resolve({ ok: true, json: async () => bills }) : null);
+  const { container, close } = await signedInApp(url => url.includes('/dashboard/')
+    ? Promise.resolve({ ok: true, json: async () => ({ attention_bills: bills }) }) : null);
   try {
     const overdue = container.querySelector('[aria-label="Most overdue allottees"]');
     const upcoming = container.querySelector('[aria-label="Upcoming due dates"]');

@@ -136,6 +136,7 @@ def validate_data(data):
             for key in ('tender_finalised_on', 'offer_issued_on', 'offer_communicated_on', 'retail_commenced_on'):
                 fields.setdefault(key, None)
         if label == 'estate_app.allotmentrequirement':
+            fields.setdefault('condition_title', '')
             fields.setdefault('gst_evidence', '')
             fields.setdefault('food_sales_start_on', None)
         if label == 'estate_app.securitymovement':

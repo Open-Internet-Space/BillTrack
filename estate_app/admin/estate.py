@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.text import Truncator
 
 from ..activity.admin import CorrectionAdminMixin
 from ..admin_pagination import PaginationAdminMixin
@@ -64,9 +65,18 @@ class RequirementAdmin(CorrectionAdminMixin, PaginationAdminMixin, admin.ModelAd
     def compliance_due(self, obj):
         return obj.action_due_date
 
-    list_display = ['allotment', 'kind', 'compliance_due', 'status', 'submitted_on', 'verified_on', 'verified_by']
+    @admin.display(description='Requirement')
+    def condition(self, obj):
+        return obj.requirement_label
+
+    @admin.display(description='Compliance shortfall')
+    def shortfall(self, obj):
+        return Truncator(obj.unresolved_issue).chars(90) or '—'
+
+    list_display = ['allotment', 'condition', 'shortfall', 'compliance_due', 'status', 'submitted_on', 'verified_on', 'verified_by']
+    list_display_links = ['allotment', 'condition', 'shortfall']
     list_filter = ['kind', 'applicable', 'due_date']
-    search_fields = ['allotment__shop__code', 'allotment__tenant__name', 'submission_reference']
+    search_fields = ['allotment__shop__code', 'allotment__tenant__name', 'submission_reference', 'condition_title', 'unresolved_issue']
     readonly_fields = ['uuid', 'status', 'verified_by', 'created_at', 'updated_at']
     autocomplete_fields = ['allotment']
     list_select_related = ['allotment__shop', 'allotment__tenant', 'verified_by']
@@ -81,7 +91,7 @@ class RequirementAdmin(CorrectionAdminMixin, PaginationAdminMixin, admin.ModelAd
                     self.instance.verified_by = request.user if data.get('verified_on') else None
                 from copy import copy
                 candidate = copy(self.instance)
-                for key in ('kind', 'applicable', 'gst_evidence', 'submitted_on'):
+                for key in ('kind', 'condition_title', 'applicable', 'gst_evidence', 'submitted_on'):
                     if key in data:
                         setattr(candidate, key, data[key])
                 from django.core.exceptions import ValidationError

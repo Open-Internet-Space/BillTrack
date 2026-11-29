@@ -1,5 +1,14 @@
 import { act, signedInApp } from "../../test-support/app";
 
+test("opening the dashboard uses its summary without downloading the bill or allottee registers", async () => {
+  const { close } = await signedInApp();
+  try {
+    const requests = global.fetch.mock.calls.map(([url]) => url);
+    expect(requests.some(url => url.endsWith('/dashboard/'))).toBe(true);
+    expect(requests.some(url => /\/(bills|tenants)\/$/.test(url))).toBe(false);
+  } finally { close(); }
+});
+
 test("dashboard keeps pagination without search or filter controls", async () => {
   const { container, close } = await signedInApp();
   try {

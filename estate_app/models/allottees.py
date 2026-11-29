@@ -139,7 +139,7 @@ class Tenant(models.Model):
         # Default: use system settings
         return {
             'type': settings.penalty_type,
-            'rate': settings.penalty_rate_pa,
+            'rate': Decimal(str(settings.penalty_rate_pa)),
             'lumpsum': settings.penalty_lumpsum,
             'frequency': settings.penalty_frequency,
         }

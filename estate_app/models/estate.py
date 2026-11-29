@@ -486,6 +486,7 @@ class AllotmentRequirement(models.Model):
     allotment = models.ForeignKey(Allotment, on_delete=delete_empty_compliance_rows, related_name='requirements')
     kind = models.CharField(max_length=20, choices=[('police', 'Police verification (historical)'), ('gst', 'GSTIN evidence'),
         ('food', 'FSSAI licence or registration'), ('performance', 'Performance review'), ('other', 'Other condition')])
+    condition_title = models.CharField('Requirement title', max_length=150, blank=True)
     applicable = models.BooleanField(default=True)
     not_applicable_reason = models.CharField(max_length=500, blank=True)
     due_date = models.DateField(null=True, blank=True)
@@ -497,12 +498,17 @@ class AllotmentRequirement(models.Model):
     food_sales_start_on = models.DateField('Planned or actual food sales start', null=True, blank=True)
     verified_on = models.DateField(null=True, blank=True)
     verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
-    unresolved_issue = models.TextField(blank=True)
+    unresolved_issue = models.TextField('Compliance shortfall', blank=True,
+        help_text='Describe the shortfall. Clear this field after the issue has been resolved.')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['due_date', 'pk']
+
+    @property
+    def requirement_label(self):
+        return self.condition_title or self.get_kind_display()
 
     @property
     def action_due_date(self):
@@ -525,6 +531,10 @@ class AllotmentRequirement(models.Model):
         return 'submitted' if self.submitted_on else 'pending'
 
     def validate_compliance_entry(self, evidence_changed=False):
+        if self.kind == 'other' and self._state.adding and not self.condition_title.strip():
+            raise ValidationError({'condition_title': 'Enter a title for this requirement.'})
+        if self.kind != 'other' and self.condition_title:
+            raise ValidationError({'condition_title': 'Use a title only for an additional condition.'})
         if self.kind in ('gst', 'performance') and not self.applicable:
             raise ValidationError({'applicable': 'This requirement must stay applicable.'})
         if evidence_changed and self.kind == 'gst' and self.submitted_on and not self.gst_evidence:

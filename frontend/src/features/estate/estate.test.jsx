@@ -414,3 +414,47 @@ test('Compliance opens from the sidebar and updates evidence', async () => {
     expect(container.querySelector('#requirement-food-start')).toBeNull();
   } finally { close(); }
 });
+test('Compliance adds a requirement and edits or resolves its shortfall', async () => {
+  let saved;
+  const { container, close } = await signedInApp((url, request) => {
+    if (url.includes('/allotments/requirement-terms/')) return reply(terms);
+    if (!url.includes('/allotment-requirements/')) return fixture(url);
+    if (request?.method === 'POST' || request?.method === 'PATCH') {
+      const data = JSON.parse(request.body);
+      saved = { id: 73, applicable: true, ...saved, ...data, kind_label: 'Fire clearance',
+        status: data.unresolved_issue ? 'issue' : 'pending' };
+      return reply(saved);
+    }
+    return reply(saved ? [saved] : []);
+  });
+  const button = (label, within = container) => [...within.querySelectorAll('button')].find(item => item.textContent.trim() === label);
+  const input = (selector, text) => fillInput(container.querySelector(selector), text);
+  const submit = () => container.querySelector('dialog form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  try {
+    await act(async () => button('Compliance').click());
+    await act(async () => button('Add requirement').click());
+    await act(async () => {
+      choose(container.querySelector('#requirement-term'), '11');
+      input('#requirement-title', 'Fire clearance');
+      input('#requirement-reason', 'Record office condition');
+    });
+    await act(async () => submit());
+    expect(container.querySelector('tbody').textContent).toContain('Fire clearance');
+    await act(async () => button('Flag non-compliance').click());
+    await act(async () => {
+      input('#requirement-shortfall', 'Report missing');
+      input('#requirement-reason', 'Inspection check');
+    });
+    await act(async () => submit());
+    expect(container.querySelector('tbody').textContent).toContain('Non-compliant');
+    await act(async () => button('Edit shortfall').click());
+    expect(container.querySelector('#requirement-shortfall').value).toBe('Report missing');
+    await act(async () => {
+      container.querySelector('dialog input[type="checkbox"]').click();
+      input('#requirement-reason', 'Report received');
+    });
+    await act(async () => submit());
+    expect(saved.unresolved_issue).toBe('');
+    expect(button('Flag non-compliance')).toBeDefined();
+  } finally { close(); }
+});

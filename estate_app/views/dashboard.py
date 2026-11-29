@@ -33,6 +33,8 @@ def dashboard_stats(request):
     # list page totals and dashboard cards stay consistent.
     bills = bill_read_queryset()
     settings = SystemSettings.get_settings()
+    today = timezone.localdate()
+    attention_bills = []
 
     total_billed = Decimal('0')
     total_collected = Decimal('0')
@@ -60,8 +62,17 @@ def dashboard_stats(request):
         if bill.status in status_counts:
             status_counts[bill.status] += 1
         if bill.status in ['Unpaid', 'Partial']:
-            total_outstanding += bill.balance_due
-            total_penalty += bill.penalty
+            balance, penalty = bill.balance_due, bill.penalty
+            total_outstanding += balance
+            total_penalty += penalty
+            if bill.deadline_established:
+                attention_bills.append({
+                    'id': bill.pk, 'tenant': bill.tenant_id, 'tenant_name': bill.tenant.name,
+                    'tenant_display_name': bill.tenant.display_name, 'invoice_no': bill.invoice_no,
+                    'month_name': bill.get_month_name(), 'year': bill.year, 'status': bill.status,
+                    'due_date': bill.due_date, 'deadline_established': True, 'balance_due': balance,
+                    'penalty': penalty, 'payment_days_overdue': max(0, (today - bill.due_date).days),
+                })
         if tenant_key in type_breakdown:
             type_breakdown[tenant_key]['billed'] += bill_total
             type_breakdown[tenant_key]['collected'] += cash_paid
@@ -100,7 +111,8 @@ def dashboard_stats(request):
         type_breakdown[tenant_type.lower()]['count'] = tenant_counts.get(tenant_type, 0)
 
     data = {
-        'as_of': timezone.localdate().isoformat(),
+        'as_of': today.isoformat(),
+        'attention_bills': attention_bills,
         'total_tenants': Tenant.objects.count(),
         'active_tenants': Tenant.objects.filter(active=True).count(),
         'total_billed': float(total_billed),

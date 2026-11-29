@@ -25,7 +25,7 @@ test('sidebar history restores the opened section and its allottee context', asy
 });
 
 test.each([
-  ['Dashboard', ['tenants', 'bills', 'dashboard']],
+  ['Dashboard', ['dashboard']],
   ['Allotments', ['tenants']],
   ['Bills', ['bills']],
   ['Payments', ['tenants', 'payments']],
@@ -158,12 +158,12 @@ test("cached records expire and dashboard visits refresh payment history", async
     expect(calls("payments")).toBe(2);
     clock.mockReturnValue(now + 31000);
     await act(async () => button("Bills").click());
-    expect(calls("bills")).toBe(3);
+    expect(calls("bills")).toBe(1);
     await act(async () => button("Payments").click());
     expect(calls("payments")).toBe(3);
     clock.mockReturnValue(now);
     await act(async () => button("Bills").click());
-    expect(calls("bills")).toBe(4);
+    expect(calls("bills")).toBe(2);
   } finally { close(); clock.mockRestore(); }
 });
 

@@ -40,6 +40,12 @@ For incomplete intake, omit the term ID and send a nonempty `contract.unavailabl
 
 Use `rent_basis: "area"` for measured area multiplied by the accepted monthly rate per square foot. Use `rent_basis: "flat"` for a flat monthly amount, with `actual_area` omitted or null. `accepted_rate_amount` records the rate or amount and `approved_rate_reference` identifies the approval document. If the award letter states the amount, its reference can be used for both purposes. `accepted_rate_as_of` defaults to the term start and `source_notice` is optional.
 
+## Additional requirements and shortfalls
+
+Use `GET /api/allotments/requirement-terms/` for paginated term choices with ID, label, award reference, start date and effective end. Create an additional requirement with `POST /api/allotment-requirements/`, passing the term ID as `allotment`, `kind: "other"`, `condition_title` and a written `change_reason`. The title has a 150-character limit. The Institute deadline (`due_date`) and the initial `unresolved_issue` are optional. Existing custom requirements without a title remain editable.
+
+Patch `unresolved_issue` and supply a written `change_reason` to create or revise a flag. Send an empty string once resolved. This changes the shortfall without changing the stored submission or verification. The requirement keeps status `issue` while an applicable shortfall remains open.
+
 ## Attention
 
 `GET /api/estate/attention/` returns a paginated action list. Filter with `?kind=ending`, `expired_unvacated`, `handover_unknown`, or `requirement`. Each row has the server's India-local `as_of` date and the allotment register label; term/requirement rows include their record IDs and dates for navigation.

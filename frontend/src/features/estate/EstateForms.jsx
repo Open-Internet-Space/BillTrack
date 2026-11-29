@@ -435,20 +435,23 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
 
 export function RequirementForm({ requirement, onSave, onClose }) {
   const [form, setForm] = useState(() => initialValues({ applicable: true, not_applicable_reason: '',
-    due_date: '', submitted_on: '', submission_reference: '', gst_evidence: '', food_sales_start_on: '',
-    verified_on: '', unresolved_issue: '', change_reason: '' }, requirement));
+    condition_title: '', due_date: '', submitted_on: '', submission_reference: '', gst_evidence: '', food_sales_start_on: '',
+    verified_on: '', change_reason: '' }, requirement));
   const set = key => value => setForm(old => ({ ...old, [key]: value }));
   return <form aria-label="Requirement evidence" className="estate-form" onSubmit={event => {
     event.preventDefault();
     if (!event.currentTarget.reportValidity()) return;
     onSave({ ...form, due_date: form.due_date || null, submitted_on: form.submitted_on || null,
       verified_on: form.verified_on || null, food_sales_start_on: form.applicable ? form.food_sales_start_on || null : null });
-  }}><h2 id="modal-title">Update {requirement.kind_label || requirement.kind} evidence</h2>
+  }}><h2 id="modal-title">Update evidence</h2>
+    <p>{requirement.kind_label || requirement.kind}</p>
     <p className="payment-guidance">Verification records your signed-in account. Enter the date and reference of the document you checked.</p>
     {['food', 'other'].includes(requirement.kind) && <label className="estate-checkbox"><input type="checkbox" checked={form.applicable}
       onChange={e => set('applicable')(e.target.checked)} /> {requirement.kind === 'food' ? 'Food is sold or planned at this allotment' : 'Applicable to this allotment'}</label>}
     {requirement.kind === 'food' && <p className="payment-guidance">Record FSSAI evidence before food sales. The Institute date is a document deadline.</p>}
     <div className="estate-form-grid">
+      {requirement.kind === 'other' && <Field id="requirement-title" label="Requirement title"
+        value={form.condition_title} onChange={set('condition_title')} maxLength={150} />}
       {!form.applicable && <Field id="requirement-not-applicable" label="Reason if not applicable" value={form.not_applicable_reason} onChange={set('not_applicable_reason')} required />}
       {requirement.kind === 'performance' ? <p>Review due {formatDate(requirement.action_due_date)}. This is two calendar months before term end.</p>
         : <Field id="requirement-due" label="Institute submission deadline" type="date" value={form.due_date} onChange={set('due_date')} />}
@@ -463,10 +466,63 @@ export function RequirementForm({ requirement, onSave, onClose }) {
       <Field id="requirement-submitted" label="Submitted on" type="date" value={form.submitted_on} onChange={set('submitted_on')} />
       <Field id="requirement-reference" label="Submission reference" value={form.submission_reference} onChange={set('submission_reference')} required={Boolean(form.submitted_on)} />
       <Field id="requirement-verified" label="Verified on" type="date" value={form.verified_on} onChange={set('verified_on')} min={form.submitted_on || undefined} />
-      <Field id="requirement-issue" label="Unresolved issue" value={form.unresolved_issue} onChange={set('unresolved_issue')} />
     </div>
     <Field id="requirement-reason" label="Reason for this change" value={form.change_reason} onChange={set('change_reason')} required maxLength={2000} />
     <FormActions onClose={onClose} label="Save evidence" />
+  </form>;
+}
+
+export function RequirementActionForm({ requirement, term, onSave, onClose }) {
+  const [form, setForm] = useState(() => initialValues({ allotment: term?.id || '', condition_title: '',
+    due_date: '', unresolved_issue: '', change_reason: '' }, requirement));
+  const [resolved, setResolved] = useState(false);
+  const [choices, setChoices] = useState({ rows: [], loading: !requirement && !term, error: '' });
+  const [retry, setRetry] = useState(0);
+  const set = key => value => setForm(old => ({ ...old, [key]: value }));
+  useEffect(() => {
+    if (requirement || term) return;
+    let active = true;
+    setChoices({ rows: [], loading: true, error: '' });
+    API.getAll('/allotments/requirement-terms/').then(rows => {
+      if (active) setChoices({ rows, loading: false, error: '' });
+    }).catch(error => {
+      if (active) setChoices({ rows: [], loading: false, error: error.message });
+    });
+    return () => { active = false; };
+  }, [requirement, term, retry]);
+  const hasIssue = Boolean(requirement?.unresolved_issue);
+  return <form className="estate-form" onSubmit={event => {
+    event.preventDefault();
+    if (!event.currentTarget.reportValidity()) return;
+    const issue = { unresolved_issue: resolved ? '' : form.unresolved_issue.trim(), change_reason: form.change_reason.trim() };
+    onSave(requirement ? issue : { ...issue, allotment: Number(form.allotment), kind: 'other',
+      condition_title: form.condition_title.trim(), due_date: form.due_date || null });
+  }}>
+    <h2 id="modal-title">{requirement ? hasIssue ? 'Edit compliance shortfall' : 'Flag non-compliance' : 'Add requirement'}</h2>
+    {(requirement || term) && <p>{requirement?.kind_label || term?.register_label}</p>}
+    {!requirement && <>
+      {!term && <label htmlFor="requirement-term">Allotment term
+        <select id="requirement-term" className="inp" value={form.allotment} onChange={e => set('allotment')(e.target.value)} required>
+          <option value="">{choices.loading ? 'Loading terms…' : 'Select a term'}</option>
+          {choices.rows.map(row => <option key={row.id} value={row.id}>
+            {row.register_label} · {row.award_reference} · {formatDate(row.start_date)} – {formatDate(row.end_date)}
+          </option>)}
+        </select>
+      </label>}
+      {choices.error && <p role="alert">{choices.error} <button type="button" className="btn-ghost" onClick={() => setRetry(n => n + 1)}>Retry</button></p>}
+      {!term && !choices.loading && !choices.error && choices.rows.length === 0 && <p>Record an allotment term first.</p>}
+      <Field id="requirement-title" label="Requirement title" value={form.condition_title} onChange={set('condition_title')} required maxLength={150} />
+      <Field id="requirement-due" label="Institute submission deadline (optional)" type="date" value={form.due_date} onChange={set('due_date')} />
+    </>}
+    {hasIssue && <label className="estate-checkbox"><input type="checkbox" checked={resolved} onChange={e => setResolved(e.target.checked)} />
+      Mark this shortfall resolved</label>}
+    {!resolved && <label htmlFor="requirement-shortfall">Compliance shortfall{!requirement && ' (optional)'}
+      <textarea id="requirement-shortfall" className="inp" value={form.unresolved_issue} onChange={e => set('unresolved_issue')(e.target.value)}
+        required={Boolean(requirement)} />
+    </label>}
+    <Field id="requirement-reason" label="Reason for this change" value={form.change_reason} onChange={set('change_reason')} required maxLength={2000} />
+    <FormActions onClose={onClose} label={requirement ? resolved ? 'Resolve shortfall' : 'Save shortfall' : 'Add requirement'}
+      disabled={(!requirement && (!form.allotment || !form.condition_title.trim())) || (Boolean(requirement) && !resolved && !form.unresolved_issue.trim()) || !form.change_reason.trim()} />
   </form>;
 }
 
