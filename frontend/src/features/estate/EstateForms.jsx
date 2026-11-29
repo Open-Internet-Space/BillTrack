@@ -435,18 +435,31 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
 
 export function RequirementForm({ requirement, onSave, onClose }) {
   const [form, setForm] = useState(() => initialValues({ applicable: true, not_applicable_reason: '',
-    due_date: '', submitted_on: '', submission_reference: '', verified_on: '', unresolved_issue: '', change_reason: '' }, requirement));
+    due_date: '', submitted_on: '', submission_reference: '', gst_evidence: '', food_sales_start_on: '',
+    verified_on: '', unresolved_issue: '', change_reason: '' }, requirement));
   const set = key => value => setForm(old => ({ ...old, [key]: value }));
   return <form aria-label="Requirement evidence" className="estate-form" onSubmit={event => {
     event.preventDefault();
     if (!event.currentTarget.reportValidity()) return;
-    onSave({ ...form, due_date: form.due_date || null, submitted_on: form.submitted_on || null, verified_on: form.verified_on || null });
-  }}><h2 id="modal-title">Update {requirement.kind} evidence</h2>
+    onSave({ ...form, due_date: form.due_date || null, submitted_on: form.submitted_on || null,
+      verified_on: form.verified_on || null, food_sales_start_on: form.applicable ? form.food_sales_start_on || null : null });
+  }}><h2 id="modal-title">Update {requirement.kind_label || requirement.kind} evidence</h2>
     <p className="payment-guidance">Verification records your signed-in account. Enter the date and reference of the document you checked.</p>
-    <label className="estate-checkbox"><input type="checkbox" checked={form.applicable} onChange={e => set('applicable')(e.target.checked)} /> Applicable to this allotment</label>
+    {['food', 'other'].includes(requirement.kind) && <label className="estate-checkbox"><input type="checkbox" checked={form.applicable}
+      onChange={e => set('applicable')(e.target.checked)} /> {requirement.kind === 'food' ? 'Food is sold or planned at this allotment' : 'Applicable to this allotment'}</label>}
+    {requirement.kind === 'food' && <p className="payment-guidance">Record FSSAI evidence before food sales. The Institute date is a document deadline.</p>}
     <div className="estate-form-grid">
-      <Field id="requirement-not-applicable" label="Reason if not applicable" value={form.not_applicable_reason} onChange={set('not_applicable_reason')} required={!form.applicable} />
-      <Field id="requirement-due" label="Due date" type="date" value={form.due_date} onChange={set('due_date')} />
+      {!form.applicable && <Field id="requirement-not-applicable" label="Reason if not applicable" value={form.not_applicable_reason} onChange={set('not_applicable_reason')} required />}
+      {requirement.kind === 'performance' ? <p>Review due {formatDate(requirement.action_due_date)}. This is two calendar months before term end.</p>
+        : <Field id="requirement-due" label="Institute submission deadline" type="date" value={form.due_date} onChange={set('due_date')} />}
+      {requirement.kind === 'gst' && <label htmlFor="requirement-gst-evidence">GSTIN evidence
+        <select id="requirement-gst-evidence" className="inp" value={form.gst_evidence} onChange={event => set('gst_evidence')(event.target.value)}
+          required={Boolean(form.submitted_on)}>
+          <option value="">Select evidence</option><option value="certificate">GST registration certificate</option>
+          <option value="not_required">Documented basis for non-registration</option>
+        </select></label>}
+      {requirement.kind === 'food' && form.applicable && <Field id="requirement-food-start" label="Planned or actual food sales start"
+        type="date" value={form.food_sales_start_on} onChange={set('food_sales_start_on')} />}
       <Field id="requirement-submitted" label="Submitted on" type="date" value={form.submitted_on} onChange={set('submitted_on')} />
       <Field id="requirement-reference" label="Submission reference" value={form.submission_reference} onChange={set('submission_reference')} required={Boolean(form.submitted_on)} />
       <Field id="requirement-verified" label="Verified on" type="date" value={form.verified_on} onChange={set('verified_on')} min={form.submitted_on || undefined} />

@@ -130,6 +130,10 @@ If financial actions require the application's Admin role, set that role in the 
 
 Configure [backups](BACKUP-RESTORE.md). A developer or administrator should set up automatic startup and any office-network access for this copy, following [daily operation](PRODUCTION-WINDOWS.md). These commands do not create a Windows startup task or change firewall rules.
 
+## Archive a complete setup
+
+After the browser assets have been built and collected, use `backup_full.bat --destination "<existing private backup folder>"` for a restorable ZIP of the configured application. It removes recognised full backup ZIPs older than 72 hours only after the new ZIP passes verification. See [full setup backup and restore](BACKUP-RESTORE.md#full-setup-backup-on-windows).
+
 ## If something goes wrong
 
 | What you see | What to check |

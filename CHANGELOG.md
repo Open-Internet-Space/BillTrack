@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added a frontend **Compliance** dashboard with GSTIN and FSSAI evidence tracking, configurable submission intervals, and performance review due two calendar months before each term ends. New terms and live-term upgrades receive default requirements. Historical police verification records stay in Admin.
+- Added a verified full-setup Windows ZIP with runtime, configuration, uploaded data and a consistent SQLite snapshot. After publishing and testing a successful archive, the tool removes recognised full-backup ZIPs older than 72 hours.
+- Updated the estate, API, Knowledge Base, setup and recovery guides. The public BillTrack migration is `0034_allotment_compliance`. The historical office lineage uses its matching migration.
+
 ## v2.1.0 — 29 November 2026
 
 Promoted from v2.1.0-rc.1.

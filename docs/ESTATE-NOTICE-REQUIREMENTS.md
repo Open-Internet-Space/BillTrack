@@ -4,6 +4,8 @@ Reviewed: 13 November 2026. These are requirements extracted for the estate appl
 
 The user confirmed that multiple shops per allottee occur rarely, and directed that the notices' billing terms apply rather than the application's current five-days-after-confirmed-receipt rule. That is a confirmed policy change for the proposed work, not an instruction to silently recalculate saved bills.
 
+For the currently implemented workflow and the treatment of historical police-verification records, see [Compliance in the frontend](ESTATE-WORKFLOW.md#compliance-in-the-frontend).
+
 ## Sources and verification
 
 - [Notice NITJSR/PDD/368/2025, dated 23 June 2025](https://nitjsr.ac.in/backend/uploads/recruitments/296fb618-3621-49e3-a10f-f01b0a791d27-368---.pdf): 18 PDF pages, comprising the 13-page notice and five application/financial-bid pages.

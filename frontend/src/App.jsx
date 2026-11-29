@@ -23,6 +23,7 @@ import { ToastNotification } from "./shared/ToastNotification.jsx";
 import { EstatePage } from "./features/estate/EstatePage.jsx";
 import { LinkExtensionForm } from "./features/estate/LinkExtensionForm";
 import { PremisesPage } from "./features/estate/PremisesPage.jsx";
+import { CompliancePage } from "./features/estate/CompliancePage";
 import { EstateAttention } from "./features/estate/EstateAttention.jsx";
 import { ChargeForm, ChargePaymentForm, ChargeDecisionForm } from './features/estate/EstateCharges';
 import { SecurityReceiptForm, SecurityDecisionForm } from './features/estate/EstateSecurity';
@@ -294,6 +295,8 @@ export default function App() {
         {page === "adjustments" && <PaymentAdjustments onEditReceipt={editReceipt} payments={payments} bills={bills} refresh={refreshData} refreshing={loadState.loading} />}
         {page === "penalty" && <PenaltyPage bills={bills} tenants={tenants} refresh={refreshData} refreshing={loadState.loading} />}
         {page === "drafts" && user.bill_email_copy_enabled !== false && <EmailDrafts key={index} context={draftContext} tenants={tenants} onDirty={setDraftDirty} onBusy={setDraftBusy} />}
+        {page === "compliance" && <CompliancePage revision={revision} onOpenAllotment={openEstate}
+          onEdit={data => setModal({ type: 'estateRequirement', data })} />}
         {page === "reports" && <Reports api={API} tenants={tenants} refresh={refreshData} />}
         </div>
       </main>

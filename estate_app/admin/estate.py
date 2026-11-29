@@ -60,7 +60,11 @@ class RentRevisionAdmin(CorrectionAdminMixin, PaginationAdminMixin, admin.ModelA
 
 @admin.register(AllotmentRequirement)
 class RequirementAdmin(CorrectionAdminMixin, PaginationAdminMixin, admin.ModelAdmin):
-    list_display = ['allotment', 'kind', 'due_date', 'status', 'submitted_on', 'verified_on', 'verified_by']
+    @admin.display(description='Due date')
+    def compliance_due(self, obj):
+        return obj.action_due_date
+
+    list_display = ['allotment', 'kind', 'compliance_due', 'status', 'submitted_on', 'verified_on', 'verified_by']
     list_filter = ['kind', 'applicable', 'due_date']
     search_fields = ['allotment__shop__code', 'allotment__tenant__name', 'submission_reference']
     readonly_fields = ['uuid', 'status', 'verified_by', 'created_at', 'updated_at']
@@ -75,8 +79,24 @@ class RequirementAdmin(CorrectionAdminMixin, PaginationAdminMixin, admin.ModelAd
                 data = super().clean()
                 if 'verified_on' in self.changed_data:
                     self.instance.verified_by = request.user if data.get('verified_on') else None
+                from copy import copy
+                candidate = copy(self.instance)
+                for key in ('kind', 'applicable', 'gst_evidence', 'submitted_on'):
+                    if key in data:
+                        setattr(candidate, key, data[key])
+                from django.core.exceptions import ValidationError
+                try:
+                    candidate.validate_compliance_entry(bool(set(self.changed_data) & {
+                        'gst_evidence', 'submitted_on', 'submission_reference', 'verified_on'}))
+                except ValidationError as error:
+                    for field, messages in error.message_dict.items():
+                        self.add_error(field, messages)
                 return data
 
+        if obj is None or obj.kind != 'police':
+            field = VerificationForm.base_fields.get('kind')
+            if field is not None:
+                field.choices = [choice for choice in field.choices if choice[0] != 'police']
         return VerificationForm
 
     def save_model(self, request, obj, form, change):

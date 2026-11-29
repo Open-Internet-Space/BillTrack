@@ -42,7 +42,7 @@ export function EstateAttention({ onOpen, onOpenBills, refreshKey, premisesEnabl
           onClick={() => row.bill ? onOpenBills({tenant:row.tenant,billId:row.bill,allotment:row.allotment})
             : row.kind === 'availability_unknown' ? onOpen({ premises: true, premisesId: row.shop })
               : onOpen({ allotment: row.allotment, ...(row.charge ? {charge:row.charge} : {}) })}>
-          <span><strong>{row.register_label || row.tenant_name}</strong><small>{attentionLabel[row.kind] || row.kind}{row.requirement_kind ? ` · ${row.requirement_kind}` : ''}</small></span>
+          <span><strong>{row.register_label || row.tenant_name}</strong><small>{attentionLabel[row.kind] || row.kind}{row.requirement_kind ? ` · ${row.requirement_label || row.requirement_kind}` : ''}</small></span>
           <span>{formatDate(row.due_date || row.end_date)}{row.renewal_approved && <small>Renewal approved</small>}</span>
         </button>) : <p className="estate-inset">No estate actions are currently listed.</p>}
       </div><div className="estate-pagination"><Pagination pagination={pagination} label="estate actions" /></div></>}

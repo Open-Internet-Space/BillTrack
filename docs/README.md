@@ -12,12 +12,13 @@ Develop and test in a separate checkout. The live installation is the folder use
 - [Linux setup](SETUP-LINUX.md): create a new copy on Linux.
 - [Office operation and updates](PRODUCTION-WINDOWS.md): use, restart or update the live application.
 - [Private settings](PRIVATE-CONFIGURATION.md): organisation details, logos and email credentials.
-- [Backup and recovery](BACKUP-RESTORE.md): protect records and understand recovery limits.
+- [Backup and recovery](BACKUP-RESTORE.md), including the [full Windows setup ZIP](BACKUP-RESTORE.md#full-setup-backup-on-windows).
 - [Data export and import](ADMIN-DATA-TRANSFER.md): move business records using Admin.
 
 ## Use BillTrack
 
 - [Estate staff workflow](ESTATE-WORKFLOW.md) and [estate API](ESTATE-API.md). The sidebar **Knowledge Base** lists the staff guides.
+- [Compliance dashboard](ESTATE-WORKFLOW.md#compliance-in-the-frontend). Track GSTIN evidence, FSSAI evidence and performance reviews.
 - [Extensions and security deposits](EXTENSIONS-AND-SECURITY-DEPOSITS.md). Raise extension fees, link terms, and review and carry forward deposits.
 - [Changelog](../CHANGELOG.md).
 - [Invoice settings](INVOICES-AND-SETTINGS.md), [receipt billing](RECEIPT-BILLING.md), [reports](REPORTS.md) and [lists and filters](LISTS-AND-FILTERS.md).
@@ -33,7 +34,7 @@ Develop and test in a separate checkout. The live installation is the folder use
 
 The clean repository has a new database history. Its new-install commands are not an upgrade procedure for the existing office database. Updates for that installation must preserve its original migration history and private information.
 
-## Prerelease guides
+## Upgrade and reference guides
 
 - [Upgrade to BillTrack v2.1.0](UPGRADE-V2.1.md)
 - [BillTrack rules reference](BILLTRACK-RULES.md)

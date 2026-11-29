@@ -447,8 +447,7 @@ class Allotment(models.Model):
                 self.estate_rule_snapshot = {name: rules[name] for name in TERM_RULE_DEFAULTS}
             self.full_clean()
             result = super().save(*args, **kwargs)
-            if created and not self.renewal_of_id and self.source_notice in (
-                    '368/2025', '369/2025', 'NITJSR/PDD/368/2025', 'NITJSR/PDD/369/2025'):
+            if created:
                 self.seed_requirements()
             if self.renewal_of_id:
                 fee = self.renewal_of.charges.filter(kind='extension_fee').first()
@@ -458,25 +457,44 @@ class Allotment(models.Model):
             return result
 
     def seed_requirements(self):
-        for kind, due, applicable, reason in [
-            ('police', self.letter_issued_on + dt.timedelta(days=self.estate_rule('police_verification_days')), True, ''),
-            ('gst', self.letter_issued_on + dt.timedelta(days=self.estate_rule('gst_registration_days')), not bool(self.tenant.gstin), 'GST already recorded'),
-            ('food', None, not self.shop_id or self.shop.category in ('day_food', 'night_utility'), 'Non-food utility activity'),
+        food_days = self.estate_rule('fssai_submission_days')
+        for kind, due in [
+            ('gst', self.letter_issued_on + dt.timedelta(days=self.estate_rule('gst_registration_days'))),
+            ('food', self.letter_issued_on + dt.timedelta(days=food_days) if food_days else None),
+            ('performance', calendar_months(self.effective_end, -2)),
         ]:
-            self.requirements.get_or_create(kind=kind, defaults={'due_date': due, 'applicable': applicable,
-                'not_applicable_reason': '' if applicable else reason})
+            self.requirements.get_or_create(kind=kind, defaults={'due_date': due})
+
+
+def delete_empty_compliance_rows(collector, field, rows, using):
+    removable = []
+    protected = []
+    for row in rows.select_related('allotment'):
+        if (row.allotment.notice_governed or row.kind not in ('gst', 'food', 'performance')
+                or not row.applicable or row.not_applicable_reason or row.submitted_on
+                or row.verified_on or row.food_sales_start_on or row.unresolved_issue):
+            protected.append(row)
+        else:
+            removable.append(row)
+    if protected:
+        models.PROTECT(collector, field, protected, using)
+    models.CASCADE(collector, field, removable, using)
 
 
 class AllotmentRequirement(models.Model):
     uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    allotment = models.ForeignKey(Allotment, on_delete=models.PROTECT, related_name='requirements')
-    kind = models.CharField(max_length=20, choices=[('police', 'Police verification'), ('gst', 'GST registration'),
-        ('food', 'Food licence'), ('performance', 'Performance review'), ('other', 'Other condition')])
+    allotment = models.ForeignKey(Allotment, on_delete=delete_empty_compliance_rows, related_name='requirements')
+    kind = models.CharField(max_length=20, choices=[('police', 'Police verification (historical)'), ('gst', 'GSTIN evidence'),
+        ('food', 'FSSAI licence or registration'), ('performance', 'Performance review'), ('other', 'Other condition')])
     applicable = models.BooleanField(default=True)
     not_applicable_reason = models.CharField(max_length=500, blank=True)
     due_date = models.DateField(null=True, blank=True)
     submitted_on = models.DateField(null=True, blank=True)
     submission_reference = models.CharField(max_length=250, blank=True)
+    gst_evidence = models.CharField(max_length=20, blank=True, default='', choices=[
+        ('certificate', 'GST registration certificate'), ('not_required', 'Documented non-registration basis'),
+    ])
+    food_sales_start_on = models.DateField('Planned or actual food sales start', null=True, blank=True)
     verified_on = models.DateField(null=True, blank=True)
     verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
     unresolved_issue = models.TextField(blank=True)
@@ -487,18 +505,36 @@ class AllotmentRequirement(models.Model):
         ordering = ['due_date', 'pk']
 
     @property
+    def action_due_date(self):
+        if self.kind == 'performance':
+            return calendar_months(self.allotment.effective_end, -2)
+        if self.kind == 'food' and self.food_sales_start_on:
+            return min(self.due_date, self.food_sales_start_on) if self.due_date else self.food_sales_start_on
+        return self.due_date
+
+    @property
     def status(self):
         if not self.applicable:
             return 'not_applicable'
         if self.unresolved_issue:
             return 'issue'
         if self.verified_on:
-            return 'verified'
-        if self.due_date and self.due_date < timezone.localdate():
+            return 'verified_late' if self.action_due_date and self.submitted_on and self.submitted_on > self.action_due_date else 'verified'
+        if self.action_due_date and self.action_due_date < timezone.localdate():
             return 'overdue'
         return 'submitted' if self.submitted_on else 'pending'
 
+    def validate_compliance_entry(self, evidence_changed=False):
+        if self.kind in ('gst', 'performance') and not self.applicable:
+            raise ValidationError({'applicable': 'This requirement must stay applicable.'})
+        if evidence_changed and self.kind == 'gst' and self.submitted_on and not self.gst_evidence:
+            raise ValidationError({'gst_evidence': 'Choose the registration certificate or documented non-registration basis.'})
+
     def clean(self):
+        if self.gst_evidence and (self.kind != 'gst' or not self.submitted_on):
+            raise ValidationError({'gst_evidence': 'Record this choice with a GST submission.'})
+        if self.food_sales_start_on and (self.kind != 'food' or not self.applicable):
+            raise ValidationError({'food_sales_start_on': 'Record this date only for an applicable food requirement.'})
         if not self.applicable and not self.not_applicable_reason.strip():
             raise ValidationError({'not_applicable_reason': 'Explain why this condition does not apply.'})
         if bool(self.submitted_on) != bool(self.submission_reference.strip()):

@@ -26,7 +26,9 @@ Example original award request to `/api/allotments/` (synthetic values, not inst
 }
 ```
 
-Creating an original award under notice 368/369 seeds police verification and GST submission using the saved award settings (defaults 30 and 90 calendar days after the letter, respectively, where applicable), and a food-licence condition for staff to verify or mark not applicable with a reason. The same domain path is used by API and Admin; ordinary subsequent saves do not create duplicate conditions. Renewal terms retain initial-award requirements on the original term. Marking an item not applicable requires a reason; verification requires submitted evidence and the actual verifying user.
+Creating any allotment term seeds GSTIN evidence (`gst`), FSSAI evidence (`food`), and performance review (`performance`). The migration adds missing requirements on current and upcoming terms for active allottees. Historical police-verification entries are retained in Admin. The API excludes them from the active list and rejects new entries of that kind.
+
+GST submissions set `gst_evidence` to `certificate` or `not_required`, with a submission date and supporting reference. GSTIN and performance review remain applicable. For non-food allotments set the FSSAI requirement to not applicable with a written reason. Relevant dates include `due_date` (Institute deadline) and `food_sales_start_on` (planned or actual). The response exposes `action_due_date`, using the earlier known FSSAI date or two calendar months before the effective term end for performance review. A verified submission has status `verified_late` when its submission date falls after the filing deadline.
 
 To record first possession, PATCH the term with `possession_date`, `possession_reference`, and a correction reason. Both dates/reference pairs are validated. Contract expiry does not record physical handover. Create a renewal with `renewal_of`, valid non-overlapping dates and approval/performance references. Notice-based renewals need a settled extension fee. The allotment form submits `exception_reference` and `exception_reason` for approved date exceptions.
 

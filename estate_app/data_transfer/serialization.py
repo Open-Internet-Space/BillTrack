@@ -135,6 +135,9 @@ def validate_data(data):
                 fields.setdefault(key, '')
             for key in ('tender_finalised_on', 'offer_issued_on', 'offer_communicated_on', 'retail_commenced_on'):
                 fields.setdefault(key, None)
+        if label == 'estate_app.allotmentrequirement':
+            fields.setdefault('gst_evidence', '')
+            fields.setdefault('food_sales_start_on', None)
         if label == 'estate_app.securitymovement':
             fields.setdefault('transaction_id', '')
         expected = {field.name for field in MODEL_MAP[label]._meta.fields if not field.primary_key}

@@ -29,7 +29,7 @@ class EstateTransferTests(TestCase):
             billing_policy='notices_368_369',month=11,year=2026,rent=3000,full_month_rent=3000,electric=0,water=0,
             raised_date=dt.date(2026,11,1),created_by=self.boss)
         Payment.objects.create(bill=self.bill,amount=100,payment_date=dt.date(2026,11,2),receipt_no='Actual cash receipt',recorded_by=self.boss)
-        item=self.term.requirements.get(kind='police')
+        item=self.term.requirements.get(kind='food')
         item.submitted_on=dt.date(2026,1,20);item.submission_reference='Actual police submission'
         item.verified_on=dt.date(2026,1,21);item.verified_by=self.boss;item.save()
         self.charge=assessed_charge(self.term)

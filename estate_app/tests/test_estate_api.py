@@ -299,16 +299,40 @@ class EstateApiTests(TestCase):
         response = self.api.get(f"/api/allotment-requirements/?allotment={term['id']}")
         self.assertEqual(response.status_code, 200, response.content)
         rows = {row['kind']: row for row in response.data['results']}
-        self.assertEqual(rows['police']['due_date'], '2026-01-31')
+        self.assertNotIn('police', rows)
+        self.assertEqual(rows['performance']['action_due_date'], '2026-10-31')
         self.assertEqual(rows['gst']['due_date'], '2026-04-01')
         self.assertEqual(rows['food']['status'], 'pending')
         stranger = User.objects.create_user('different-verifier')
-        response = self.api.patch(f"/api/allotment-requirements/{rows['police']['id']}/", {
-            'submitted_on': '2026-11-12', 'submission_reference': 'Police file',
+        response = self.api.patch(f"/api/allotment-requirements/{rows['gst']['id']}/", {
+            'submitted_on': '2026-11-12', 'submission_reference': 'GST basis file', 'gst_evidence': 'not_required',
             'verified_on': '2026-11-13', 'verified_by': stranger.pk,
             'change_reason': 'Check submitted document'}, format='json')
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.data['verified_by'], self.user.pk)
+
+    def test_compliance_validation_and_food_deadline(self):
+        term = self.create_term()
+        response = self.api.get(f"/api/allotment-requirements/?allotment={term['id']}")
+        rows = {row['kind']: row for row in response.data['results']}
+        gst_url = f"/api/allotment-requirements/{rows['gst']['id']}/"
+        payload = {'submitted_on': '2026-11-01', 'submission_reference': 'GST file',
+                   'change_reason': 'Record reviewed documents'}
+        self.assertEqual(self.api.patch(gst_url, payload, format='json').status_code, 400)
+        self.assertEqual(self.api.patch(gst_url, {**payload, 'gst_evidence': 'certificate'},
+                                        format='json').status_code, 200)
+        self.assertEqual(self.api.patch(gst_url, {'applicable': False, 'not_applicable_reason': 'No GSTIN',
+                                        'change_reason': 'Review'}, format='json').status_code, 400)
+        food_url = f"/api/allotment-requirements/{rows['food']['id']}/"
+        response = self.api.patch(food_url, {'food_sales_start_on': '2026-11-01',
+            'due_date': '2026-11-10', 'submitted_on': '2026-11-02', 'submission_reference': 'FSSAI file',
+            'verified_on': '2026-11-03', 'change_reason': 'Review licence dates'}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual((response.data['action_due_date'], response.data['status']), ('2026-11-01', 'verified_late'))
+        updates = {'end_date': '2026-11-30', 'change_reason': 'Correct end date'}
+        self.assertEqual(self.api.patch(f"/api/allotments/{term['id']}/", updates, format='json').status_code, 200)
+        review = self.api.get(f"/api/allotment-requirements/{rows['performance']['id']}/")
+        self.assertEqual(review.data['action_due_date'], '2026-09-30')
 
     def test_attention_includes_expiry_today_and_90_days_but_not_91(self):
         for index, end in enumerate(['2026-11-13', '2027-02-11', '2027-02-12']):
@@ -339,12 +363,12 @@ class EstateApiTests(TestCase):
     def test_admin_verification_records_the_acting_user(self):
         term = self.create_term()
         Requirement = apps.get_model('estate_app', 'AllotmentRequirement')
-        requirement = Requirement.objects.get(allotment_id=term['id'], kind='police')
+        requirement = Requirement.objects.get(allotment_id=term['id'], kind='performance')
         self.client.force_login(self.user)
         response = self.client.post(f'/admin/estate_app/allotmentrequirement/{requirement.pk}/change/', {
-            'allotment': term['id'], 'kind': 'police', 'applicable': 'on', 'due_date': '2026-01-31',
-            'submitted_on': '2026-11-12', 'submission_reference': 'Police evidence',
-            'verified_on': '2026-11-13', 'change_reason': 'Verify police record', '_save': 'Save'})
+            'allotment': term['id'], 'kind': 'performance', 'applicable': 'on',
+            'submitted_on': '2026-11-12', 'submission_reference': 'Completed review',
+            'verified_on': '2026-11-13', 'change_reason': 'Verify performance review', '_save': 'Save'})
         self.assertEqual(response.status_code, 302)
         requirement.refresh_from_db()
         self.assertEqual(requirement.verified_by_id, self.user.pk)
@@ -355,7 +379,7 @@ class EstateApiTests(TestCase):
             **self.payload(rent_basis='area'), '_save': 'Save', 'change_reason': 'Record the award'})
         self.assertEqual(response.status_code, 302)
         term = self.Allotment.objects.get(tenant=self.tenant, shop__isnull=True)
-        self.assertEqual(set(term.requirements.values_list('kind', flat=True)), {'police', 'gst', 'food'})
+        self.assertEqual(set(term.requirements.values_list('kind', flat=True)), {'performance', 'gst', 'food'})
 
     def test_missing_food_licence_remains_actionable(self):
         self.create_term()

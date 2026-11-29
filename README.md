@@ -15,6 +15,8 @@ An [Open Internet](https://www.anopeninternet.eu.org/) Project, developed indepe
 - **Current stable release** — [BillTrack v2.1.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0). It includes Django 5.2 LTS, configurable estate and billing rules, batch linking of historical bills, and selective transfer packages.
 - **Previous stable release** — [BillTrack v2.0.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.0.0).
 
+On the development branch, the [staff workflow](docs/ESTATE-WORKFLOW.md#compliance-in-the-frontend) covers Compliance, and the [backup guide](docs/BACKUP-RESTORE.md#full-setup-backup-on-windows) explains the new full Windows recovery archive. See the [unreleased changes](CHANGELOG.md#unreleased) for upgrade scope.
+
 ## Deployment scope
 
 BillTrack is intended for local or access-controlled private installations. Keep databases, private configuration, uploads, exports and backups with the installation.

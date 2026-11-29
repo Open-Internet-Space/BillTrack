@@ -102,9 +102,9 @@ def refund_issues(root):
     for charge in charge_queryset().filter(allotment__tenant_id=root.tenant_id):
         if charge.balance_due>0:
             issues.append(f'Charge {charge.pk} ({charge.allotment.register_label}) has unresolved dues.')
-    for item in AllotmentRequirement.objects.filter(allotment__tenant_id=root.tenant_id,applicable=True,verified_on__isnull=True):
+    for item in AllotmentRequirement.objects.exclude(kind='police').filter(allotment__tenant_id=root.tenant_id,applicable=True,verified_on__isnull=True):
         issues.append(f'Term {item.allotment_id}: {item.get_kind_display()} remains unverified.')
-    for item in AllotmentRequirement.objects.filter(allotment__tenant_id=root.tenant_id,applicable=True,
+    for item in AllotmentRequirement.objects.exclude(kind='police').filter(allotment__tenant_id=root.tenant_id,applicable=True,
                                                    verified_on__isnull=False).exclude(unresolved_issue=''):
         issues.append(f'Term {item.allotment_id}: {item.unresolved_issue}')
     return issues

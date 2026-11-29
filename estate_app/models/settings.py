@@ -27,6 +27,7 @@ TERM_RULE_DEFAULTS = {
     'vacation_window_months': 1,
     'police_verification_days': 30,
     'gst_registration_days': 90,
+    'fssai_submission_days': 0,
 }
 
 
@@ -80,6 +81,9 @@ class SystemSettings(models.Model):
         default=30, validators=[MaxValueValidator(365)])
     gst_registration_days = models.PositiveSmallIntegerField('GST registration deadline (calendar days)',
         default=90, validators=[MaxValueValidator(365)])
+    fssai_submission_days = models.PositiveSmallIntegerField('FSSAI submission interval after allotment order (calendar days)',
+        default=0, validators=[MaxValueValidator(365)],
+        help_text='Zero tracks evidence before food sales. An Institute interval adds an office submission deadline.')
     expiry_alert_days = models.PositiveSmallIntegerField('Expiry alert window (calendar days)',
         default=90, validators=[MaxValueValidator(730)])
 

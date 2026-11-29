@@ -139,6 +139,9 @@ class AllotmentSerializer(serializers.ModelSerializer):
 
 class RequirementSerializer(serializers.ModelSerializer):
     status = serializers.ReadOnlyField()
+    action_due_date = serializers.DateField(read_only=True)
+    kind_label = serializers.CharField(source='get_kind_display', read_only=True)
+    register_label = serializers.CharField(source='allotment.register_label', read_only=True)
     tenant_name = serializers.CharField(source='allotment.tenant.name', read_only=True)
 
     class Meta:
@@ -149,6 +152,18 @@ class RequirementSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if 'verified_on' in attrs:
             attrs['verified_by'] = self.context['request'].user if attrs['verified_on'] else None
+        instance = self.instance or AllotmentRequirement()
+        from copy import copy
+        candidate = copy(instance)
+        for key, value in attrs.items():
+            setattr(candidate, key, value)
+        if candidate.kind == 'police':
+            raise serializers.ValidationError({'kind': 'Police verification is historical.'})
+        try:
+            candidate.validate_compliance_entry(any(key in attrs for key in (
+                'gst_evidence', 'submitted_on', 'submission_reference', 'verified_on')))
+        except ModelValidationError as error:
+            raise serializers.ValidationError(error.message_dict) from error
         return attrs
 
 
@@ -211,7 +226,7 @@ class ExtensionLinkInput(serializers.Serializer):
     move_fee = serializers.BooleanField(default=False)
 
 class RequirementViewSet(EstateViewSet):
-    queryset = AllotmentRequirement.objects.select_related('allotment__shop', 'allotment__tenant', 'verified_by')
+    queryset = AllotmentRequirement.objects.exclude(kind='police').select_related('allotment__shop', 'allotment__tenant', 'verified_by')
     serializer_class = RequirementSerializer
     filterset_fields = ['allotment', 'kind', 'applicable']
     search_fields = ['allotment__shop__code', 'allotment__tenant__name', 'submission_reference', 'unresolved_issue']
@@ -307,14 +322,15 @@ class EstateAttentionView(ListAPIView):
                 'register_label':bill.tenant.display_name,
                 'tenant':bill.tenant_id,'tenant_name':bill.tenant.name,'as_of':today.isoformat(),
                 'due_date':bill.due_date.isoformat() if bill.deadline_established else None})
-        for requirement in RequirementViewSet.queryset.filter(applicable=True, verified_on__isnull=True):
+        for requirement in RequirementViewSet.queryset.filter(applicable=True).exclude(verified_on__isnull=False, unresolved_issue=''):
             if (requirement.unresolved_issue or requirement.kind == 'food'
-                    or (requirement.due_date and requirement.due_date < today)):
+                    or (requirement.action_due_date and requirement.action_due_date <= today)):
                 rows.append({'kind': 'requirement', 'requirement': requirement.pk,
-                    'requirement_kind': requirement.kind, 'allotment': requirement.allotment_id,
+                    'requirement_kind': requirement.kind, 'requirement_label': requirement.get_kind_display(),
+                    'allotment': requirement.allotment_id,
                     'register_label': requirement.allotment.register_label,
                     'tenant': requirement.allotment.tenant_id, 'tenant_name': requirement.allotment.tenant.name,
-                    'due_date': requirement.due_date.isoformat() if requirement.due_date else None,
+                    'due_date': requirement.action_due_date.isoformat() if requirement.action_due_date else None,
                     'as_of': today.isoformat()})
         if SystemSettings.premises_are_enabled():
             for shop in Shop.objects.filter(active=True):

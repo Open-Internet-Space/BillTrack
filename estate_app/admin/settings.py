@@ -37,7 +37,7 @@ class SystemSettingsAdmin(CorrectionAdminMixin, PaginationAdminMixin, admin.Mode
             'institute_wait_days', 'institute_billing_cutoff_day', 'offer_deposit_days',
             'post_order_deposit_days', 'security_refund_review_months',
             'security_rent_months', 'security_rounding_rupees', 'notice_extension_fee',
-            'vacation_window_months', 'police_verification_days', 'gst_registration_days', 'expiry_alert_days'],
+            'vacation_window_months', 'gst_registration_days', 'fssai_submission_days', 'expiry_alert_days'],
             'description': 'New terms capture these defaults when saved. The alert window applies to the current dashboard.'}),
         ('Billing deadlines and notice rules', {'fields': ['legacy_payment_days', 'notice_payment_days', 'notice_interest_rate', 'notice_interest_year_days',
             'notice_annual_increase', 'notice_annual_increase_month'],

@@ -46,6 +46,15 @@ def configure_backup(root, destination):
     return config
 
 
+def snapshot_database(database, snapshot):
+    with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as source:
+        with closing(sqlite3.connect(snapshot)) as output:
+            source.backup(output)
+            output.execute('PRAGMA journal_mode=DELETE')
+            if output.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+                raise ValueError('Database integrity check failed; backup was not published.')
+
+
 def create_backup(root, destination=None):
     root = Path(root).resolve()
     if destination is None:
@@ -65,11 +74,7 @@ def create_backup(root, destination=None):
     target = destination / f'billtrack-backup-{stamp}-{uuid.uuid4().hex[:8]}.zip'
     with tempfile.TemporaryDirectory(prefix='.billtrack-backup-', dir=destination) as stage:
         snapshot = Path(stage) / 'db.sqlite3'
-        with closing(sqlite3.connect((root / 'db.sqlite3').as_uri() + '?mode=ro', uri=True)) as source:
-            with closing(sqlite3.connect(snapshot)) as output:
-                source.backup(output)
-                if output.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
-                    raise ValueError('Database integrity check failed; backup was not published.')
+        snapshot_database(root / 'db.sqlite3', snapshot)
         archive_path = Path(stage) / 'backup.zip'
         with zipfile.ZipFile(archive_path, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(snapshot, 'db.sqlite3')

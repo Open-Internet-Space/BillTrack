@@ -27,6 +27,8 @@ Passwords, password hashes, staff and superuser grants, tokens, authenticator se
 
 For example, to rehearse billing in a separate installation, merge **Users** first when required, then merge **Estate and billing records**. Keep the receiving installation’s own settings and keep mail delivery disabled. Apply an independent **Application settings** package only when those settings are part of the rehearsal. After import, compare allotments, invoice totals, payments and security movements with the chosen record set.
 
+Compliance requirements and recorded evidence travel with the estate records. Older packages can omit the GST evidence type and food-sales start date. These fields start empty on import and staff can complete them in [Compliance](ESTATE-WORKFLOW.md#compliance-in-the-frontend). Historical police-verification entries remain in the records.
+
 ## Safety and recovery
 
 Before changes, BillTrack saves a private backup for the imported package in `backups/admin-imports/`. Download it from the import page after a successful import. Apply an earlier settings package to recover its values, or replace a reviewed estate or complete backup to restore its records. A users, premises or template package can add records, so restoring an earlier package does not remove later additions. Review those additions in Admin when correcting an import.

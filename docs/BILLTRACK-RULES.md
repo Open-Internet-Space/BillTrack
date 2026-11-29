@@ -44,7 +44,9 @@ See [Legacy bill receipt and deadlines](RECEIPT-BILLING.md) and [Print invoices 
 | Refund review | Review is due three calendar months after the last term ends. Review holds, debts and required clearance before recording an actual refund or an approved exception. |
 | Extension charge | A notice-governed extension has a ₹1,000 net fee with explicitly reviewed tax. Review the preceding term's fee before recording its renewal. |
 | Other one-off charges | Record the decided amount, reviewed tax, due date and authority. No automatic late interest applies to an assessment. |
-| Notice compliance deadlines | The police verification and GST registration deadlines start 30 and 90 calendar days after the award letter, respectively, where applicable. |
+| GSTIN evidence | Record a GST registration certificate or a documented basis for non-registration by the Institute deadline. The default is 90 calendar days after the allotment order. |
+| FSSAI evidence | Required by default. Track the licence or registration before food sales start and any Institute submission deadline. Record a reason for non-food allotments. |
+| Performance review | Due two calendar months before the effective end of the term, including renewals. |
 
 See [Extensions and security deposits](EXTENSIONS-AND-SECURITY-DEPOSITS.md) and [Allotment register and estate workflows](ESTATE-WORKFLOW.md).
 
@@ -63,8 +65,8 @@ Open **Admin → System Settings → Allotment and estate rules**. Enter the app
 | Security rounding multiple | ₹100 | New original awards. An exact multiple stays unchanged. |
 | Notice extension fee before tax | ₹1,000 | Notice extension fees for new terms. Enter the amount in rupees. |
 | Vacation window | 1 calendar month | New terms, unless they have an approved alternative deadline. |
-| Police verification deadline | 30 calendar days | Applicable requirements seeded for new notice awards |
-| GST registration deadline | 90 calendar days | Applicable requirements seeded for new notice awards |
+| GST registration deadline | 90 calendar days | Default for new terms |
+| FSSAI submission interval after allotment order | 0 days | New terms. Zero tracks the food-sales start date. A positive value also sets an Institute submission deadline. |
 | Expiry alert window | 90 calendar days | Dashboard as soon as the setting is saved |
 
 Existing terms retain their original rules when you edit a date. Older terms recorded before these controls retain the standard values in this guide. Reload BillTrack after changing settings to refresh form previews. A previously issued bill retains its saved billing start.

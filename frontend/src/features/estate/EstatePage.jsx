@@ -131,7 +131,7 @@ export function EstatePage({ context, revision, setModal, onOpenBills, onBack, u
           <EstateSecurity originalAward={originalAward} term={selectedTerm} chain={state.terms.filter(term=>(term.original_award_id||term.id)===originalAward)} revision={revision} setModal={setModal} user={user} />
           <h3>Documents and conditions</h3>
           {requirements.length ? <ul className="estate-history">{requirements.map(item => <li key={item.id}>
-            <span>{item.kind} · {item.status} · Due {formatDate(item.due_date)}</span>
+            <span>{item.kind_label || item.kind} · {item.status.replaceAll('_', ' ')} · Due {item.action_due_date ? formatDate(item.action_due_date) : item.kind === 'food' ? 'before food sales' : '—'}</span>
             <button className="btn-ghost" onClick={() => setModal({ type: 'estateRequirement', data: item })}>Update evidence</button></li>)}</ul> : <p>No conditions recorded on this term. Review the original award for renewal evidence.</p>}
         </section>}
       </>}

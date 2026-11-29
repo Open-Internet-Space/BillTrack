@@ -28,6 +28,17 @@ Clear **Enable Premises** and save to hide its controls and availability alerts.
 
 ## Allotment and renewal
 
+### Compliance in the frontend
+
+Open **Compliance** in the sidebar to search requirements, filter by type or status, and select **Update evidence**. The same records appear under **Documents and conditions** in an allotment's term history. Record the submission date and file reference before verifying it.
+
+- **GSTIN evidence** stays applicable. Choose **GST registration certificate** or **Documented basis for non-registration** and record the supporting file by the Institute's deadline. An existing GSTIN in the allottee profile does not verify the certificate.
+- **FSSAI licence or registration** starts as applicable. Confirm that food is sold or planned and enter the planned or actual start date when known. A separate Institute date tracks document submission. The dashboard uses the earlier known date, and evidence recorded after that date is marked late when verified. For a non-food allotment, clear applicability and record the reason.
+- **Performance review** is due two calendar months before the effective term end. A changed end date updates the calculated review date.
+- Previous police-verification entries remain in Admin as historical records.
+
+New terms get the three requirements automatically. Current and upcoming terms for active allottees get missing rows on upgrade. **Admin → System Settings → Allotment and estate rules** controls the GSTIN and FSSAI default intervals.
+
 ### Record the allotment documents
 
 In **Allotments → Add Allotment** or **Edit**, include the contract details. Record tender finalisation first. Select H1 or L1 and retain the tender reference and date. Next record the offer reference, offer date and the communication date when different. The standard deposit deadline is seven calendar days after communication. Use the [rules reference](BILLTRACK-RULES.md) for the Admin setting.
@@ -76,7 +87,7 @@ Open **Rent rates** from the allotment row or the allottee profile. If the recor
 
 ## Requirements and attention
 
-The initial notice-based award seeds police verification, GST registration and an applicable food-licence condition. Open its Details and **Update evidence** to enter submission/reference, verification date or unresolved issue. The server records the signed-in verifier. Not-applicable conditions require a reason; a missing food licence is not presented as verified.
+Use [Compliance in the frontend](#compliance-in-the-frontend) to review and verify conditions.
 
 The Dashboard's **Allotment and estate attention** section uses the server's India-local date. It shows expired/unvacated terms first, then unknown handover, ending terms within the configured alert window (90 calendar days by default, inclusive), and outstanding requirements. Select an action to open the exact term or bill. List pagination and contained scrolling retain all actions. Approved continuation is distinguished from a mere renewal request/reference.
 

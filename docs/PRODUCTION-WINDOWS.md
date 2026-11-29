@@ -61,6 +61,10 @@ There is no safe universal command here to copy the whole development folder ove
 
 The [new Windows setup](SETUP-WINDOWS.md) does not create a scheduled task or firewall rules. An administrator must review and configure those for that new copy, using its own Python path and application folder as the working directory. Do not change the existing office task while setting up a different copy.
 
+## Scheduled full setup backups
+
+For a Windows task that creates full setup archives, invoke `backup_full.bat --destination "<existing private backup folder>"` using the installed application path. Keep the destination outside the installation. Check the task result and the newest verified ZIP before relying on the schedule. The full backup command checks its database snapshot and archive before it applies 72-hour retention. See [backup and recovery](BACKUP-RESTORE.md#full-setup-backup-on-windows).
+
 ## Returning to an earlier version
 
 Use the private recovery instructions that match the installed version. Older application code may not understand newer database changes or account-security rules.

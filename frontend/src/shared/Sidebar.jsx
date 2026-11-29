@@ -5,6 +5,7 @@ export function Sidebar({ user, page, onNavigate, handleLogout, canGoBack, canGo
 const navItems = [
     { id: "dashboard", label: "Dashboard" },
     { id: "allotments", label: "Allotments" },
+    { id: "compliance", label: "Compliance" },
     { id: "bills", label: "Bills" },
     { id: "payments", label: "Payments" },
     { id: "adjustments", label: "Payment Adjustments" },

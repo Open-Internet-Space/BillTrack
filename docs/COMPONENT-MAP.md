@@ -860,14 +860,15 @@ Online SQLite backup and recovery helpers preserve private data. The retained sn
 | File | Named parts | What to change here |
 | --- | --- | --- |
 | [backup.bat](../backup.bat) |  | Online SQLite backup and recovery helpers preserve private data. The retained snapshot manifest determines what an application rollback restores. |
-| [scripts/backup.py](../scripts/backup.py) | `check_destination`, `configure_backup`, `create_backup`, `main` | Online SQLite backup and recovery helpers preserve private data. The retained snapshot manifest determines what an application rollback restores. |
+| [scripts/backup.py](../scripts/backup.py) | `check_destination`, `configure_backup`, `create_backup`, `main`, `snapshot_database` | Online SQLite backup and recovery helpers preserve private data. The retained snapshot manifest determines what an application rollback restores. |
+| [scripts/backup_full.py](../scripts/backup_full.py) | `run`, `setup_files`, `main` | Verified full setup ZIP with online SQLite snapshot and three-day retention. |
 | [scripts/production_recovery.py](../scripts/production_recovery.py) | `verify`, `restore` | Online SQLite backup and recovery helpers preserve private data. The retained snapshot manifest determines what an application rollback restores. |
 
 **Settings first:** No administrator setting; edit the indicated source.
 
 **Keep in mind:** Application rollback and restoring an older database are different operations. Never overwrite newer daily records to undo a code change.
 
-**Verify:** [scripts/test_backup.py](../scripts/test_backup.py), [scripts/test_production_recovery.py](../scripts/test_production_recovery.py).
+**Verify:** [scripts/test_backup.py](../scripts/test_backup.py), [scripts/test_backup_full.py](../scripts/test_backup_full.py), [scripts/test_production_recovery.py](../scripts/test_production_recovery.py).
 
 <a id="migrations"></a>
 ## Schema migrations and historical compatibility
@@ -894,6 +895,7 @@ Migrations are an ordered history, not the place to change current business logi
 | [estate_app/migrations/0031_configurable_estate_rules.py](../estate_app/migrations/0031_configurable_estate_rules.py) |  | Save configurable allotment defaults and estate rule snapshots. |
 | [estate_app/migrations/0032_configurable_deposit_and_extension_fees.py](../estate_app/migrations/0032_configurable_deposit_and_extension_fees.py) |  | Add configurable deposit calculations and extension fees. |
 | [estate_app/migrations/0033_configurable_billing_rules.py](../estate_app/migrations/0033_configurable_billing_rules.py) |  | Add billing policy settings and saved legacy payment windows. |
+| [estate_app/migrations/0034_allotment_compliance.py](../estate_app/migrations/0034_allotment_compliance.py) | `seed_current_requirements` | Add compliance evidence fields and seed missing current-term requirements. |
 
 **Settings first:** No administrator setting; edit the indicated source.
 
@@ -1111,6 +1113,7 @@ Shop identity, allotment and renewal history, compliance, billing, charges, depo
 | [estate_app/estate/api.py](../estate_app/estate/api.py) | `ShopSerializer`, `AllotmentSerializer`, `RequirementSerializer`, `EstateViewSet`, `ShopViewSet`, `AllotmentViewSet`, `RequirementViewSet`, `EstateAttentionView`, `allotment_queryset`, `RentRevisionSerializer`, `RentRevisionViewSet` | Authenticated audited CRUD and paginated administrative attention; model validation is shared with Admin. |
 | [estate_app/admin/estate.py](../estate_app/admin/estate.py) | `ShopAdmin`, `AllotmentAdmin`, `RequirementAdmin`, `RentRevisionAdmin` | Estate Admin searches, protected history and server-owned document verifier identity. |
 | [frontend/src/features/estate/EstatePage.jsx](../frontend/src/features/estate/EstatePage.jsx) | `EstatePage` | Searchable shop/term tables, history/details, contractual versus physical status and evidence navigation. |
+| [frontend/src/features/estate/CompliancePage.jsx](../frontend/src/features/estate/CompliancePage.jsx) | `CompliancePage` | Compliance requirements, evidence actions and filters in the staff workspace. |
 | [frontend/src/features/estate/EstateForms.jsx](../frontend/src/features/estate/EstateForms.jsx) | `ShopForm`, `AllotmentForm`, `RequirementForm`, `RentRevisionForm` | Accessible record, renewal and evidence forms integrated with the shared save/error modal. |
 | [frontend/src/features/estate/EstateAttention.jsx](../frontend/src/features/estate/EstateAttention.jsx) | `EstateAttention`, `attentionLabel` | Dashboard estate actions with business as-of date, pagination and direct record navigation. |
 | [frontend/src/features/estate/estate.css](../frontend/src/features/estate/estate.css) |  | Estate table/form/detail styling and dashboard space for attention without clipping collection lists. |

@@ -1547,9 +1547,19 @@
             "check_destination",
             "configure_backup",
             "create_backup",
-            "main"
+            "main",
+            "snapshot_database"
           ],
           "role": "Online SQLite backup and recovery helpers preserve private data. The retained snapshot manifest determines what an application rollback restores."
+        },
+        {
+          "path": "scripts/backup_full.py",
+          "symbols": [
+            "run",
+            "setup_files",
+            "main"
+          ],
+          "role": "Verified full setup ZIP with online SQLite snapshot and three-day retention."
         },
         {
           "path": "scripts/production_recovery.py",
@@ -1562,6 +1572,7 @@
       ],
       "tests": [
         "scripts/test_backup.py",
+        "scripts/test_backup_full.py",
         "scripts/test_production_recovery.py"
       ],
       "settings": "No administrator setting; edit the indicated source.",
@@ -1664,6 +1675,11 @@
           "path": "estate_app/migrations/0033_configurable_billing_rules.py",
           "symbols": [],
           "role": "Add billing policy settings and saved legacy payment windows."
+        },
+        {
+          "path": "estate_app/migrations/0034_allotment_compliance.py",
+          "symbols": ["seed_current_requirements"],
+          "role": "Add compliance evidence fields and seed missing current-term requirements."
         }
       ],
       "tests": [],
@@ -2290,6 +2306,13 @@
             "EstatePage"
           ],
           "role": "Searchable shop/term tables, history/details, contractual versus physical status and evidence navigation."
+        },
+        {
+          "path": "frontend/src/features/estate/CompliancePage.jsx",
+          "symbols": [
+            "CompliancePage"
+          ],
+          "role": "Compliance requirements, evidence actions and filters in the staff workspace."
         },
         {
           "path": "frontend/src/features/estate/EstateForms.jsx",

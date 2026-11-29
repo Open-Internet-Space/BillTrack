@@ -9,6 +9,7 @@ export const navIconPaths = {
   adjustments: "M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-2 2 M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l2-2",
   penalty: "M12 3L2 21h20L12 3z M12 9v5 M12 17h.01",
   drafts: "M3 5h18v14H3z M3 5l9 7 9-7",
+  compliance: "M5 4h14v16H5z M8 12l2 2 5-5 M8 17h8",
   reports: "M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h6",
   knowledge: "M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1z M12 6v14",
 };

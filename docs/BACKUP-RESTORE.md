@@ -14,6 +14,28 @@ Run the backup command from the application folder containing the database you n
 
 The standard `scripts/backup.py` tool saves the database, `.env` and supported local data/asset folders. It checks database integrity and the ZIP archive. It does **not** save the whole source repository, Python environment, every generated browser file or Windows task. Keep the matching source version and browser build, or tested rebuild instructions, separately in the private recovery package.
 
+## Full setup backup on Windows
+
+Create a dedicated private destination outside the installation. Run the command from the application folder:
+
+```powershell
+.\backup_full.bat --destination 'D:\BillTrackBackups'
+```
+
+The ZIP opens directly into the ready-to-extract application folder. It includes the running application source, built frontend, collected Admin assets, the Python virtual environment, its exact installed dependency list in `backup-runtime-requirements.txt`, private `.env`, local instance configuration, uploaded media and an online SQLite snapshot. Development dependencies, caches, old backups and linked folders are excluded.
+
+BillTrack checks database integrity and tests the ZIP before publishing it under its final name. Only then does it remove full backup ZIPs older than 72 hours from the selected destination. Retention matches the names produced by this script and the previous `estate_webapp_...` ZIP script. Other files and data-only backup ZIPs are kept. If the backup or its verification fails, retention does not run.
+
+### Recover a full setup
+
+1. Extract the complete ZIP to an empty private folder. Preserve the affected installation first. For a recovery check, work in a separate folder.
+2. On the same PC, open PowerShell from the extracted folder. Use the included virtual environment if its base Python installation is still present. Run `venv\Scripts\python.exe manage.py check` and `venv\Scripts\python.exe manage.py migrate --check`. Use `.venv` instead if that is the included environment.
+3. For a separate test, review the restored `.env`, keep email delivery disabled and start Django only on a spare loopback port. Check sign-in, sample records, invoices and PDFs.
+4. To resume operation, stop the previous service before using the extracted `start_billtrack.bat`. Update scheduled task paths to the recovered location when moving an installation. The archive contains private settings and records, so store it in a restricted folder.
+5. On another PC or after changing the base Python path, create a fresh environment using the compatible Python version and install `backup-runtime-requirements.txt`. Keep the backed-up Django pin. Configure machine-specific PDF libraries, network settings and task credentials as needed.
+
+The destination and retention settings for this full ZIP are separate from the data-only backup described below.
+
 ## Set up a backup destination for a new copy
 
 Create a private backup folder in a location you can write to, preferably on a separate drive. Open PowerShell in the installation folder containing `manage.py` and run:
@@ -38,7 +60,7 @@ A successful run prints `Backup verified and completed:` followed by the ZIP pat
 
 The tool can take a database backup while the application is running. For a coordinated pre-update recovery package, ask users to stop editing and follow the maintenance plan so uploaded files and other saved files remain consistent too.
 
-Keep a protected copy away from the application drive, check available space and arrange an automatic schedule with the administrator if needed. The tool does not delete old backups automatically.
+Keep a protected copy away from the application drive, check available space and arrange an automatic schedule with the administrator if needed. The database/data tool has no automatic retention deletion. The full-setup tool uses the 72-hour retention described above.
 
 ## Test recovery before you need it
 

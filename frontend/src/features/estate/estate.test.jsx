@@ -397,3 +397,20 @@ test('an allotment can save every essential contract field as Not Available', as
     ]));
   } finally { close(); }
 });
+
+test('Compliance opens from the sidebar and updates evidence', async () => {
+  const requirement = { id: 73, allotment: 1, kind: 'gst', kind_label: 'GSTIN evidence', applicable: true,
+    register_label: 'Sample operator', status: 'overdue', action_due_date: '2026-10-01' };
+  const { container, close } = await signedInApp(url => url.includes('/allotment-requirements/')
+    ? reply([requirement]) : fixture(url));
+  const button = label => [...container.querySelectorAll('button')].find(item => item.textContent === label);
+  try {
+    await act(async () => button('Compliance').click());
+    expect(container.querySelector('#compliance-title').textContent).toBe('Compliance');
+    expect(container.querySelector('tbody').textContent).toContain('Sample operator');
+    await act(async () => button('Update evidence').click());
+    const choice = container.querySelector('#requirement-gst-evidence');
+    expect([...choice.options].map(option => option.value)).toEqual(['', 'certificate', 'not_required']);
+    expect(container.querySelector('#requirement-food-start')).toBeNull();
+  } finally { close(); }
+});
