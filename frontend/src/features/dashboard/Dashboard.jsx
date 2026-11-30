@@ -3,16 +3,20 @@ import RefreshButton from "../../RefreshButton";
 import { DashboardPanels } from "./DashboardPanels";
 import { formatCurrency, formatDate } from "../../shared/format.js";
 
-export function Dashboard({ stats, onOpenBills, refresh, refreshing, estateAttention }) {
+const updatedAtFormat = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+});
+
+export function Dashboard({ stats, updatedAt, onOpenBills, refresh, refreshing, refreshFailed, estateAttention }) {
   const bills = stats.attention_bills || [];
   const billed = Number(stats.total_billed || 0);
   const collected = Number(stats.total_collected || 0);
   const outstanding = Number(stats.total_outstanding || 0);
   const penalty = Number(stats.total_penalty || 0);
-  const collectionRate = billed ? Math.min(100, Math.round(collected / billed * 100)) : 0;
+  const collectionRate = billed > 0 ? Math.round(collected / billed * 100) : null;
   const statCards = [
     { label: "Total billed", value: formatCurrency(billed), color: "#60a5fa", note: "Bills and one-off assessments" },
-    { label: "Collected", value: formatCurrency(collected), color: "#22c55e", progress: collectionRate },
+    { label: "Collected", value: formatCurrency(collected), color: "#22c55e", note: "Cash receipts only. Applied credits excluded.", progress: collectionRate },
     { label: "Outstanding", value: formatCurrency(outstanding + penalty), color: "#f87171", note: `${formatCurrency(penalty)} penalty included` },
     { label: "Pending bills", value: Number(stats.unpaid_count || 0) + Number(stats.partial_count || 0), color: "#f0a500", note: `${stats.unpaid_count || 0} unpaid · ${stats.partial_count || 0} partial` },
   ];
@@ -33,21 +37,30 @@ export function Dashboard({ stats, onOpenBills, refresh, refreshing, estateAtten
 
   return (
     <div className={`dashboard-page${estateAttention ? ' dashboard-with-estate' : ''}`}>
-      <div className="page-toolbar" style={{ display: "flex", justifyContent: "space-between", alignItems: "end", marginBottom: 24 }}>
+      <div className="page-toolbar" style={{ display: "flex", justifyContent: "space-between", alignItems: "end", marginBottom: 12 }}>
         <h1 className="page-title">Dashboard</h1>
         <div className="toolbar-actions" style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <span style={{ color: "#8b949e", fontSize: 13 }}>{stats.active_tenants ?? 0} active allottees</span>
-          <RefreshButton onRefresh={refresh} busy={refreshing} />
+          <RefreshButton onRefresh={refresh} busy={refreshing} label={refreshFailed ? "Retry refresh" : undefined} />
         </div>
       </div>
+      <div className="dashboard-metric-context metric-note" role="status">
+        <span>All records</span>
+        <span>Last updated <time dateTime={updatedAt.toISOString()}>{updatedAtFormat.format(updatedAt)}</time></span>
+      </div>
+      {refreshFailed && <p className="dashboard-refresh-error" role="alert">
+        Couldn't refresh the dashboard. Showing the last successful update.
+      </p>}
       <div className="metrics-grid">
         {statCards.map(s => <div key={s.label} className="card">
           <div className="metric-label">{s.label}</div>
           <div className="metric-value" style={{ color: s.color }}>{s.value}</div>
-          {s.progress === undefined ? <div className="metric-note">{s.note}</div> :
+          <div className="metric-note">{s.note}</div>
+          {s.progress === null && <div className="metric-note metric-progress">No billed amount for comparison</div>}
+          {typeof s.progress === "number" &&
             <div className="metric-note metric-progress">
-              <progress aria-label="Collection progress" value={s.progress} max={100} />
-              <span>{s.progress}%</span>
+              <progress aria-label="Collection progress" aria-valuetext={`${s.progress}% of total billed`} value={Math.min(100, s.progress)} max={100} />
+              <span>{s.progress}% of total billed</span>
             </div>}
         </div>)}
       </div>

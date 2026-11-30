@@ -1,6 +1,8 @@
 # Dashboard layout and collections
 
-The **Collected** card shows the cash collection amount and a progress bar. The percentage compares cash principal receipts with total billed amounts and caps the bar at 100%.
+The dashboard totals cover **all records**. **Collected** includes cash received toward billed principal and one-off assessments. Applied credits are excluded. The percentage compares cash collected with the total billed amount. The progress bar fills at 100% and the percentage can display higher values.
+
+**Last updated** shows when the dashboard finished loading the figures. If a refresh fails, the dashboard keeps the last successful figures visible. Select **Retry refresh** to try again.
 
 ## Arrange the dashboard panels
 

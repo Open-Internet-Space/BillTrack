@@ -36,10 +36,18 @@
 .dashboard-panel-move { top: 12px; right: 12px; cursor: grab; }
 .dashboard-panel-move:active { cursor: grabbing; }
 .dashboard-panel-resize { right: 7px; bottom: 5px; cursor: nwse-resize; }
-.metric-progress { display: flex; align-items: center; gap: 8px; }
+.dashboard-metric-context {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.dashboard-refresh-error { margin: 0 0 12px; color: #fca5a5; font-size: 13px; }
+.metric-progress { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .metric-progress progress {
   flex: 1;
-  min-width: 0;
+  min-width: 1.5rem;
   height: 7px;
   appearance: none;
   border: 0;

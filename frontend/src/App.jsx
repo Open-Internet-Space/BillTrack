@@ -83,7 +83,7 @@ export default function App() {
   const editReceipt = payment => setModal({ type: "editPayment", data: payment });
 
   // Data
-  const [stats, setStats] = useState(null);
+  const [dashboardSnapshot, setDashboardSnapshot] = useState(null);
   const [tenants, setTenants] = useState([]);
   const [bills, setBills] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -147,7 +147,7 @@ export default function App() {
       if (!active) return;
       if (tenantData) { setTenants(tenantData.results || tenantData); loaded.current.tenants = Date.now(); }
       if (billData) { setBills(billData); loaded.current.bills = Date.now(); }
-      if (dashboardData) setStats(dashboardData);
+      if (dashboardData) setDashboardSnapshot({ stats: dashboardData, updatedAt: new Date() });
       if (paymentData) { setPayments(paymentData); loaded.current.payments = Date.now(); }
       setLoadState({ loading: false, error: "" });
     }).catch(error => {
@@ -234,6 +234,7 @@ export default function App() {
     if(!leaveDraft())return;
     API.logout();
     loaded.current = { tenants: 0, bills: 0, payments: 0 };
+    setDashboardSnapshot(null);
     setUser(null);
     setNavigation(initialNavigation);
     setSessionExpired(false);
@@ -256,6 +257,10 @@ export default function App() {
 
 
 
+  const showCachedDashboard = page === "dashboard" && Boolean(dashboardSnapshot);
+  const blockingLoad = !showCachedDashboard && loadState.loading;
+  const blockingError = !showCachedDashboard && Boolean(loadState.error);
+
   return (
     <div className="app-shell" style={{ background: "#0d1117", minHeight: "100vh", color: "#e6edf3", display: "flex" }}>
 
@@ -265,15 +270,17 @@ export default function App() {
         onBack={() => moveInHistory(-1)} onForward={() => moveInHistory(1)} />
 
       {/* Main */}
-      <main ref={mainRef} tabIndex={-1} className="app-main" aria-busy={page !== "knowledge" && loadState.loading} style={{ flex: 1, padding: 28 }}>
+      <main ref={mainRef} tabIndex={-1} className="app-main" aria-busy={page !== "knowledge" && blockingLoad} style={{ flex: 1, padding: 28 }}>
         {sessionExpired && <div role="alert" className="error-message"><p>Your sign-in has expired. Sign in again to continue. Unsaved form entries remain available until you leave the form.</p><button type="button" className="btn-ghost" onClick={beginSignIn}>Sign in again</button></div>}
         {page === "knowledge" && <Suspense fallback={<p role="status" className="card">Loading Knowledge Base…</p>}>
           <KnowledgeBase />
         </Suspense>}
-        {page !== "knowledge" && loadState.loading && <div role="status" className="card">Loading current records…</div>}
-        {page !== "knowledge" && loadState.error && <div role="alert" className="card load-error"><p>{loadState.error}</p><button className="btn-primary" onClick={refreshData}>Retry</button></div>}
-        <div hidden={loadState.loading || Boolean(loadState.error)}>
-        {page === "dashboard" && stats && <Dashboard stats={stats} onOpenBills={openBills} refresh={refreshData} refreshing={loadState.loading} estateAttention={<EstateAttention onOpenBills={openBills} refreshKey={revision} onOpen={openEstate} premisesEnabled={user.premises_enabled} expiryDays={user.estate_rules?.expiry_alert_days} />} />}
+        {page !== "knowledge" && blockingLoad && <div role="status" className="card">Loading current records…</div>}
+        {page !== "knowledge" && blockingError && <div role="alert" className="card load-error"><p>{loadState.error}</p><button className="btn-primary" onClick={refreshData}>Retry</button></div>}
+        <div hidden={blockingLoad || blockingError}>
+        {showCachedDashboard && <Dashboard {...dashboardSnapshot} onOpenBills={openBills}
+          refresh={refreshData} refreshing={loadState.loading} refreshFailed={Boolean(loadState.error)}
+          estateAttention={<EstateAttention onOpenBills={openBills} refreshKey={revision} onOpen={openEstate} premisesEnabled={user.premises_enabled} expiryDays={user.estate_rules?.expiry_alert_days} />} />}
         {page === "allotments" && <>
           {estateContext?.premises && user.premises_enabled && <PremisesPage
             revision={revision} selectedId={estateContext.premisesId} setModal={setModal}

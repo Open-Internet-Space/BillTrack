@@ -9,6 +9,40 @@ test("opening the dashboard uses its summary without downloading the bill or all
   } finally { close(); }
 });
 
+test("dashboard identifies cash collections and keeps the last successful figures visible until a refresh succeeds", async () => {
+  const reply = data => ({ ok: true, json: async () => data });
+  let dashboardResponse = Promise.resolve(reply({ total_billed: 100, total_collected: 45 }));
+  const { container, close } = await signedInApp(url => url.includes("/dashboard/") ? dashboardResponse : null);
+  const dashboard = () => container.querySelector(".dashboard-page");
+  const button = text => [...dashboard().querySelectorAll("button")].find(item => item.textContent.includes(text));
+  const timestamp = () => dashboard().querySelector("time").dateTime;
+  try {
+    expect(dashboard().textContent).toContain("All records");
+    expect(dashboard().textContent).toContain("Applied credits excluded");
+    expect(dashboard().textContent).toContain("45% of total billed");
+    const initialTimestamp = timestamp();
+
+    let finishRefresh;
+    dashboardResponse = new Promise(resolve => { finishRefresh = resolve; });
+    await act(async () => button("Refresh").click());
+    expect(dashboard().closest("[hidden]")).toBeNull();
+    expect(dashboard().textContent).toContain("Refreshing…");
+    expect(dashboard().textContent).toContain("₹ 45.00");
+    expect(timestamp()).toBe(initialTimestamp);
+
+    await act(async () => finishRefresh({ ok: false, json: async () => ({ detail: "Unavailable" }) }));
+    expect(dashboard().closest("[hidden]")).toBeNull();
+    expect(dashboard().querySelector('[role="alert"]').textContent).toContain("Showing the last successful update");
+    expect(timestamp()).toBe(initialTimestamp);
+
+    dashboardResponse = Promise.resolve(reply({ total_billed: 100, total_collected: 125 }));
+    await act(async () => button("Retry refresh").click());
+    expect(dashboard().querySelector('[role="alert"]')).toBeNull();
+    expect(dashboard().textContent).toContain("125% of total billed");
+    expect(dashboard().querySelector("progress").value).toBe(100);
+  } finally { close(); }
+});
+
 test("dashboard panels can move and resize while collection progress stays in its card", async () => {
   const { container, close } = await signedInApp();
   try {
