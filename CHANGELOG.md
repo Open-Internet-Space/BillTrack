@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## v2.2.0 LTS — 30 November 2026
 
+BillTrack's 2.2 maintenance line focuses on security and reliability fixes. See the [release and upgrade guide](docs/RELEASE-v2.2.0.md).
+
+- Pinned Brotli **1.2.1**, which addresses CVE-2026-111497. Documented the verified Windows runtime with Python 3.11.18, pip 26.2 and setuptools 84.1.0. Django stays pinned to **5.2.19 LTS**.
 - Added fresh-install launchers for Windows and Linux. They install the pinned dependencies, build the interface, verify PDF support, initialize a new database and prompt for an administrator login.
 - Added offline bundle preparation and installation, with platform prerequisite instructions, first-run checks and troubleshooting in the documentation and Knowledge Base.
 

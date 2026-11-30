@@ -2,13 +2,13 @@
 
 Report vulnerabilities privately to the repository owner. Describe the affected version and omit credentials and real records.
 
-BillTrack v2.1.0 is the current stable release and pins Django 5.2.19 LTS together with its tested dependencies. BillTrack v2.0.0 used Django 4.2, which is past its upstream support window. Install the selected release’s exact pins. Do not upgrade Django independently. Rehearse a compatible BillTrack update on a private copy before rollout. See the [Django support matrix](https://www.djangoproject.com/download/#supported-versions) and [v2.1 upgrade guide](docs/UPGRADE-V2.1.md).
+BillTrack **2.2 LTS** is the maintenance line for security and reliability fixes. BillTrack v2.2.0 pins **Django 5.2.19 LTS**. BillTrack v2.0.0 used Django 4.2, which is past its upstream support window. Install the release’s exact pins and do not upgrade Django independently. Rehearse a compatible BillTrack update on a private copy before rollout. [BillTrack 2.2 release and upgrade guide](docs/RELEASE-v2.2.0.md) · [Django support matrix](https://www.djangoproject.com/download/#supported-versions)
 
 ## Dependency maintenance and Dependabot
 
-The reviewed package pins include Pillow **13.0.0** and WeasyPrint **70.0**. The 30 November 2026 Windows office rollout verified live invoice PDF generation with those versions and Django **5.2.19**. See [dependency maintenance](docs/UPGRADE-V2.1.md#maintain-pillow-and-weasyprint-on-an-existing-installation) for an offline rehearsal and recovery procedure.
+The reviewed package pins include Pillow **13.0.0**, WeasyPrint **70.0**, and Brotli **1.2.1**. The Brotli pin addresses CVE-2026-111497. The Windows compatibility rehearsal used Python **3.11.18**, pip **26.2**, and setuptools **84.1.0**. Update the interpreter and packaging tools at the host level and verify the application in an isolated environment before rollout. [Brotli advisory](https://github.com/advisories/GHSA-9v8h-qqgm-4m35) · [Dependency maintenance and rollback](docs/UPGRADE-V2.1.md#maintain-pillow-and-weasyprint-on-an-existing-installation)
 
-Dependabot uses GitHub's dependency graph. The 30 November 2026 audit found 221 open alerts. The graph still listed older versions, including Django 4.2.11, Pillow 10.3.0, WeasyPrint 68.1, and React Scripts 5.0.1. The affected ranges for those alerts were checked against the committed Python pins and npm lockfile. None matched those files. Audit installed packages separately when assessing a running service. Keep Dependabot enabled and verify the graph against the current default branch before triaging these alerts. See [GitHub's troubleshooting guide](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-errors).
+Dependabot uses GitHub's dependency graph. An earlier review on 30 November 2026 recorded 221 alerts against older graph entries. Treat that number as historical. Verify the current graph against the default branch before triaging alerts, and audit installed packages separately when assessing a running service. Keep Dependabot enabled. [GitHub dependency graph troubleshooting](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependency-graph-errors)
 
 ## Installation security
 

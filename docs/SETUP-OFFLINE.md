@@ -46,7 +46,7 @@ The download includes only packages the donor needs. If APT reports a missing de
 
 ## 2. Build the BillTrack offline bundle
 
-Extract a fresh copy of the BillTrack source on the connected computer. Use an archive from `master` that contains both launchers and keep the archive for the destination. Open PowerShell or Terminal in the folder that contains `manage.py`, then run the command for your platform. [BillTrack source](https://github.com/Open-Internet-Space/BillTrack)
+Extract a fresh copy of the BillTrack v2.2.0 LTS source on the connected computer and keep the same archive for the destination. Open PowerShell or Terminal in the folder that contains `manage.py`, then run the command for your platform. [BillTrack v2.2.0 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.0)
 
 | Platform | Command |
 | --- | --- |

@@ -56,7 +56,7 @@ These files and folders belong to each installation, not to the shared source:
 
 A file beginning with a dot, such as `.env`, may be hidden by the file browser. Do not upload these private items to GitHub or replace them with development copies.
 
-For a stable installation, use the current [BillTrack v2.1.0 source](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0) and follow its manual setup instructions. The new install launchers are available from `master`; use a source archive that contains them. For an existing installation, use the [v2.1 upgrade guide](UPGRADE-V2.1.md) to identify the database history and rehearse the update. Install the release’s exact dependencies and do not upgrade Django independently.
+For a stable installation, download BillTrack v2.2.0 LTS and follow the launcher instructions for your platform. For an existing installation, use the v2.2 upgrade checklist to identify the database history and rehearse the update. Keep the release’s exact dependencies and do not upgrade Django independently. [Download v2.2.0 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.0) · [Upgrade checklist](RELEASE-v2.2.0.md#upgrade-from-public-billtrack-v210)
 
 ## 5. Why the database needs special care
 

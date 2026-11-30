@@ -37,6 +37,7 @@ The clean repository has a new database history. Its new-install commands are no
 
 ## Upgrade and reference guides
 
+- [BillTrack v2.2.0 LTS release and upgrade guide](RELEASE-v2.2.0.md)
 - [Upgrade to BillTrack v2.1.0](UPGRADE-V2.1.md)
 - [BillTrack rules reference](BILLTRACK-RULES.md)
 - [Selective export and import](ADMIN-DATA-TRANSFER.md)
