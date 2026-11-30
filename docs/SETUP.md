@@ -23,6 +23,7 @@ This guide explains where work happens and how changes reach the office applicat
 | Install a tested update for the office | [Office operation and updates](PRODUCTION-WINDOWS.md#installing-an-update-in-the-office) |
 | Set up a completely new copy on Windows | [Windows setup](SETUP-WINDOWS.md) |
 | Set up a completely new copy on Linux | [Linux setup](SETUP-LINUX.md) |
+| Install on a computer without internet access | [Offline setup](SETUP-OFFLINE.md) |
 | Change the organisation name, logo or invoice details | [Private settings](PRIVATE-CONFIGURATION.md) |
 | Back up data or recover from a problem | [Backup and recovery](BACKUP-RESTORE.md) |
 
@@ -55,7 +56,7 @@ These files and folders belong to each installation, not to the shared source:
 
 A file beginning with a dot, such as `.env`, may be hidden by the file browser. Do not upload these private items to GitHub or replace them with development copies.
 
-For a new installation, start with the current stable [BillTrack v2.1.0 source](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0). For an existing installation, use the [v2.1 upgrade guide](UPGRADE-V2.1.md) to identify the database history and rehearse the update. Install the release’s exact dependencies and do not upgrade Django independently.
+For a stable installation, use the current [BillTrack v2.1.0 source](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0) and follow its manual setup instructions. The new install launchers are available from `master`; use a source archive that contains them. For an existing installation, use the [v2.1 upgrade guide](UPGRADE-V2.1.md) to identify the database history and rehearse the update. Install the release’s exact dependencies and do not upgrade Django independently.
 
 ## 5. Why the database needs special care
 

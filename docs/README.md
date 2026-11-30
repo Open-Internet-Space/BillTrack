@@ -10,6 +10,7 @@ Develop and test in a separate checkout. The live installation is the folder use
 
 - [Windows setup](SETUP-WINDOWS.md): create a new copy with an empty database.
 - [Linux setup](SETUP-LINUX.md): create a new copy on Linux.
+- [Offline installation](SETUP-OFFLINE.md) explains how to prepare a dependency bundle and install without internet on the destination.
 - [Office operation and updates](PRODUCTION-WINDOWS.md): use, restart or update the live application.
 - [Private settings](PRIVATE-CONFIGURATION.md): organisation details, logos and email credentials.
 - [Backup and recovery](BACKUP-RESTORE.md), including the [full Windows setup ZIP](BACKUP-RESTORE.md#full-setup-backup-on-windows).

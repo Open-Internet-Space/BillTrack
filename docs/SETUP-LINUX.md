@@ -2,9 +2,28 @@
 
 These instructions create a **new installation with an empty database**. They do not update the Windows office installation. Read [Setup and updates](SETUP.md) first.
 
+## Install with the launcher
+
+1. On Ubuntu 24.04 or Debian 12, install Python, its virtual environment support and the native PDF libraries with the package commands below. Use a regular account for BillTrack and use `sudo` only for system packages. Install a supported Node.js release with npm before building the interface. [Node.js](https://nodejs.org/en/download)
+
+   ```sh
+   sudo apt update
+   sudo apt install python3 python3-venv libpango-1.0-0 libpangoft2-1.0-0 \
+     libharfbuzz0b libharfbuzz-subset0 fonts-dejavu-core fonts-liberation
+   python3 --version
+   node --version
+   npm --version
+   ```
+
+2. Download and extract the full `master` source archive to a new local folder. Open a terminal in the folder that contains both `manage.py` and `install_billtrack.sh`. Use the manual instructions below for a stable archive that lacks the launcher. [BillTrack source](https://github.com/Open-Internet-Space/BillTrack)
+3. Run `sh install_billtrack.sh`. The installer prepares the pinned Python packages, private settings, browser files and database. It also verifies PDF generation and prompts for the administrator account. Password characters are hidden while you type. An existing database stops the launcher and an existing `.env` is preserved.
+4. Run `sh install_billtrack.sh --start`. Open <http://127.0.0.1:8000/> and check sign-in, the dashboard and <http://127.0.0.1:8000/admin/>. Keep the terminal open while running manually. Press **Ctrl+C** to stop it.
+
+If you cancel at the administrator prompt, run `.venv/bin/python manage.py createsuperuser` in the application folder. Use the offline guide if the target has no internet access. [Offline installation](SETUP-OFFLINE.md)
+
 ## 1. Prepare the computer and folder
 
-You need Python 3.11 or later, Node.js 22.22.2+, 24.15+, or 26+ with npm, and the Pango/font libraries WeasyPrint needs to create PDFs. Package names depend on your Linux distribution; ask your administrator to install them if needed.
+Use Python 3.11 or 3.12 for the launcher, Node.js 22.22.2+ in the 22 series, 24.15+ in the 24 series, or 26+ with npm, and the Pango/font libraries WeasyPrint needs for PDFs. Package names vary across Linux distributions.
 
 Download and extract the [BillTrack v2.1.0 source archive](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0), or clone the repository and check out that tag in a new folder. Open a terminal in the folder containing `manage.py`. Use a separate folder, database, uploads and settings for testing; do not use office files.
 

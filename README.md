@@ -46,6 +46,8 @@ The normal order is: **make a change → test it → publish the source to GitHu
 
 ## Start here
 
+- For a fresh install from source that includes the new launchers, double-click `install_billtrack.bat` on Windows or run `sh install_billtrack.sh` on Linux after installing the prerequisites.
+- Prepare a transferable bundle when the destination has no internet connection. [Offline installation](docs/SETUP-OFFLINE.md)
 - [Understand the two folders and choose the right instructions](docs/SETUP.md).
 - [Set up a new Windows copy](docs/SETUP-WINDOWS.md) or [a new Linux copy](docs/SETUP-LINUX.md).
 - [Use or update the existing office application](docs/PRODUCTION-WINDOWS.md).

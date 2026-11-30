@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added fresh-install launchers for Windows and Linux. They install the pinned dependencies, build the interface, verify PDF support, initialize a new database and prompt for an administrator login.
+- Added offline bundle preparation and installation, with platform prerequisite instructions, first-run checks and troubleshooting in the documentation and Knowledge Base.
+
 - Documented the verified Pillow 13.0.0 and WeasyPrint 70.0 office rollout, offline PDF rehearsal, rollback, and Dependabot graph discrepancy. Django remains pinned to 5.2.19.
 - Move and resize the Dashboard attention, overdue, and upcoming dates panels. Layout preferences are saved in the current browser. Collection progress appears inside **Collected**. Use estate reports for detailed charges and security liability.
 - Create allotment profiles and bill monthly utilities in batches from in-app tables or downloadable XLSX and XML templates. Monthly utility bills use the recorded rent schedule.

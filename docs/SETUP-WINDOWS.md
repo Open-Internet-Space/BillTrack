@@ -4,16 +4,27 @@ Use this page for a **new copy with an empty database**. If you only want to use
 
 Choose a new folder on an available drive. Keep it separate from any live BillTrack installation.
 
+## Install with the launcher
+
+1. Install Python **3.11 or 3.12**, a supported Node.js version with npm, and the PDF libraries. Open a new PowerShell window to pick up changes to your PATH. [Check prerequisites](#1-check-what-you-need)
+2. From the BillTrack repository, choose **Code → Download ZIP** on `master` and extract the complete archive to a local folder. The folder that contains `manage.py` should also contain `install_billtrack.bat`. If you use the stable release archive and it lacks the launcher, use the manual sequence below. [BillTrack source](https://github.com/Open-Internet-Space/BillTrack)
+3. Double-click `install_billtrack.bat`, or run `.\install_billtrack.bat` from PowerShell to keep the output visible. Let the installation finish. Choose your own administrator login and password when prompted. Password characters are hidden while you type.
+4. Double-click `start_billtrack.bat`, leave its window open, and open <http://127.0.0.1:8000/>. Sign in and check the dashboard and Django Admin at <http://127.0.0.1:8000/admin/>. Read `logs\server.log` if startup fails. Press **Ctrl+C** in the server window to stop it.
+
+The launcher creates `.venv`, installs the exact application dependency pins, creates a private `.env` if needed, verifies PDF generation, builds the browser interface, collects static assets and initializes `db.sqlite3`. It keeps an existing `.env` and stops if it finds a database. The normal launcher does not register a Windows task. See the operations guide for unattended startup and the backup guide before adding real records. [Windows operation](PRODUCTION-WINDOWS.md) · [Backup and recovery](BACKUP-RESTORE.md)
+
+If you cancel the administrator prompt after the database is created, finish that step with `.\.venv\Scripts\python.exe manage.py createsuperuser` from the application folder. If the destination has no internet connection, prepare the bundle and native prerequisites on a matching connected computer. [Offline installation](SETUP-OFFLINE.md)
+
 ## 1. Check what you need
 
-You need Python 3.11 or later, Node.js 22.22.2+, 24.15+, or 26+, the BillTrack source archive and the native libraries WeasyPrint uses to create PDFs. Node.js includes the `npm` command used below. The Windows PDF library setup depends on your computer; get technical help if those libraries are missing.
+Use Python 3.11 or 3.12 for the launcher, and Node.js 22.22.2+ in the 22 series, 24.15+ in the 24 series, or 26+. Install Node.js with npm. Install MSYS2 if the PDF libraries are missing, then run `pacman -S mingw-w64-ucrt-x86_64-pango` in the **MSYS2 UCRT64** terminal. Standard MSYS2 paths are detected automatically. [Python for Windows](https://www.python.org/downloads/windows/) · [Node.js](https://nodejs.org/en/download) · [MSYS2](https://www.msys2.org/)
 
 Open **PowerShell** from the Start menu and check:
 
 ```powershell
 python --version
 node --version
-npm --version
+npm.cmd --version
 ```
 
 Each command should print a version. If a command is not recognised, install the missing tool and open a new PowerShell window before continuing.
@@ -91,9 +102,9 @@ From the folder containing `manage.py`, run:
 
 ```powershell
 Set-Location frontend
-npm ci
+npm.cmd ci
 $env:BUILD_PATH = '../frontend_build'
-npm run build
+npm.cmd run build
 Remove-Item Env:BUILD_PATH
 Set-Location ..
 .\.venv\Scripts\python.exe manage.py collectstatic --noinput

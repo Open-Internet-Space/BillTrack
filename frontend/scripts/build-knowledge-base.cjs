@@ -21,6 +21,7 @@ const guides = [
   ['Administration', 'EMAIL-ACCOUNTS', 'Sign-in and account approval', 'Manage approved accounts, email verification and password recovery.'],
   ['Administration', 'SETUP-WINDOWS', 'Windows installation tutorial', 'Install BillTrack locally, verify it and set up backups.'],
   ['Administration', 'SETUP-LINUX', 'Linux installation tutorial', 'Install BillTrack on Linux and configure the service and backups.'],
+  ['Administration', 'SETUP-OFFLINE', 'Offline installation tutorial', 'Prepare a dependency bundle and install BillTrack with no internet connection on the destination.'],
 ];
 
 const docs = path.resolve(__dirname, '../../docs');
