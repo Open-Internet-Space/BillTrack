@@ -39,6 +39,15 @@ Collect static files from v2.1.0 so Django Admin and the browser serve matching 
 
 See [BillTrack rules](BILLTRACK-RULES.md), [Allotment workflow](ESTATE-WORKFLOW.md), and [Export and import](ADMIN-DATA-TRANSFER.md).
 
+## Maintain Pillow and WeasyPrint on an existing installation
+
+The reviewed versions are Pillow **13.0.0** and WeasyPrint **70.0**. Keep **Django 5.2.19**. If the installation already has the matching BillTrack source and schema, the two-package maintenance update needs only the tested Python environment and a short restart of the existing service.
+
+1. Record the installed versions. Prepare the two pinned packages in a separate virtual environment using the same Python version and native PDF libraries. Run `python -m pip check` and compare installed versions with the baseline. Review any differences before cutover.
+2. Use Django's in-process test client and a private SQLite backup. Keep mail disabled during rehearsal. Generate individual, consolidated, and extension-fee PDFs directly to files. Compare layouts, page counts, logos, and totals. Verify logo upload and XLSX import preview. This rehearsal uses no secondary web server or port.
+3. After staff finish saving, take a fresh verified backup. Retain the previous packages and requirements, switch to the tested packages, and restart BillTrack on its existing port. Verify authenticated access, saved registers, and an invoice PDF.
+4. If a live check fails, restore the previous packages and requirements and restart the same service. A package-only rollback keeps the current database and its ledger entries.
+
 ## Roll out and retain a recovery path
 
 Pause the application and any scheduled writers. Take a fresh verified backup. Keep the prior runtime, source and collected assets. Apply the rehearsed update, restart the service and repeat the local sign-in, Admin, bill and PDF checks before resuming scheduled work.

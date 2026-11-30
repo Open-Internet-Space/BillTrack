@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Documented the verified Pillow 13.0.0 and WeasyPrint 70.0 office rollout, offline PDF rehearsal, rollback, and Dependabot graph discrepancy. Django remains pinned to 5.2.19.
 - Move and resize the Dashboard attention, overdue, and upcoming dates panels. Layout preferences are saved in the current browser. Collection progress appears inside **Collected**. Use estate reports for detailed charges and security liability.
 - Create allotment profiles and bill monthly utilities in batches from in-app tables or downloadable XLSX and XML templates. Monthly utility bills use the recorded rent schedule.
 - Edit the prefilled deposit requirement from the saved offer and rent schedule. A superuser can correct the amount of an existing receipt, with the original amount and reason retained in Activity History.
