@@ -9,6 +9,28 @@ test("opening the dashboard uses its summary without downloading the bill or all
   } finally { close(); }
 });
 
+test("dashboard panels can move and resize while collection progress stays in its card", async () => {
+  const { container, close } = await signedInApp();
+  try {
+    const metric = [...container.querySelectorAll('.metrics-grid .card')]
+      .find(card => card.querySelector('.metric-label').textContent === 'Collected');
+    expect(metric.querySelector('progress[aria-label="Collection progress"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('Included above');
+    expect(container.textContent).not.toContain('Security liability, separate from collections');
+    const press = (label, key) => act(() => container.querySelector(`[aria-label="${label}"]`)
+      .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
+    const panels = () => [...container.querySelectorAll('[data-dashboard-panel]')];
+    press('Move Upcoming due dates', 'ArrowUp');
+    expect(panels().map(panel => panel.dataset.dashboardPanel)).toEqual(['attention', 'upcoming', 'overdue']);
+    press('Resize Upcoming due dates', 'ArrowRight');
+    press('Resize Upcoming due dates', 'ArrowDown');
+    expect(panels()[1].dataset.wide).toBe('true');
+    expect(panels()[1].style.height).toBe('354px');
+    expect(JSON.parse(localStorage.getItem('billtrack.dashboard.panels.v1')).order[1]).toBe('upcoming');
+    expect([...container.querySelectorAll('.metrics-grid .card')][1]).toBe(metric);
+  } finally { close(); }
+});
+
 test("dashboard keeps pagination without search or filter controls", async () => {
   const { container, close } = await signedInApp();
   try {

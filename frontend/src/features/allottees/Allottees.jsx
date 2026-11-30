@@ -31,6 +31,7 @@ export function Allottees({ tenants, onOpenBills, onOpenDraft, onOpenEstate, onO
         <div className="toolbar-actions" style={{ display: "flex", gap: 10, alignItems: "center" }}>
         <RefreshButton onRefresh={refresh} busy={refreshing} />
         {premisesEnabled && <button className="btn-ghost" onClick={() => onOpenEstate({ premises: true })}>Find premises</button>}
+        <button className="btn-ghost" onClick={() => setModal({ type: "bulkAllotments" })}>Bulk allotments</button>
         <button className="btn-primary" onClick={() => setModal({ type: "addTenant" })}>+ Add Allotment</button>
         </div>
       </div>

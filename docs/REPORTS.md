@@ -26,7 +26,7 @@ Vendor, vendor type, payment status at cutoff, receipt status at cutoff and opti
 
 ## Historical limits
 
-Past-date reports reconstruct payment timing using **current** bill amounts, vendor information, recorded billing dates and penalty configuration. The estate statement uses the current assessment and latest waiver decision for each charge, with dated payments and security movements through the cutoff. The application does not retain every past edit, deletion or setting. These reports are not immutable accounting audit records; their limitation is stated in previews and exports. Keep submitted exports when a permanent record is needed.
+Past-date reports reconstruct payment timing using **current** bill amounts, vendor information, recorded billing dates and penalty configuration. The estate statement uses the current assessment and latest waiver decision for each charge, with dated payments and security movements through the cutoff. A corrected deposit amount is used for historical held-balance reconstruction. Activity History retains the prior amount. The application does not retain every past edit, deletion or setting. These reports are not immutable accounting audit records; their limitation is stated in previews and exports. Keep submitted exports when a permanent record is needed.
 
 Amounts are calculated on the backend using decimal arithmetic. Principal and penalties remain separate; invoice carry-forward dues are not counted a second time. Pending reports show nonnegative bill-level dues; statements preserve credits.
 

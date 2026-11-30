@@ -1,0 +1,55 @@
+.dashboard-page:has(.dashboard-panels) { height: auto; min-height: calc(100dvh - 56px); }
+.dashboard-page .dashboard-panels { grid-template-rows: none; min-height: 0; }
+.dashboard-panel { position: relative; min-width: 0; }
+.dashboard-panel[data-wide="true"] { grid-column: 1 / -1; }
+.dashboard-page .dashboard-panel > .card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  margin-bottom: 0;
+  overflow: hidden;
+  padding-bottom: 26px !important;
+}
+.dashboard-panel .section-heading { flex-shrink: 0; padding-right: 53px; }
+.dashboard-panel .dashboard-list,
+.dashboard-panel .estate-attention-list { max-height: none; min-height: 0; overflow: auto; }
+.dashboard-panel[data-drop-target="true"] { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 12px; }
+.dashboard-panel-handle {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #394451;
+  border-radius: 5px;
+  background: #161b22;
+  color: #c7cdd5;
+  touch-action: none;
+}
+.dashboard-panel-handle svg { pointer-events: none; }
+.dashboard-panel-handle:hover { background: var(--surface-hover); color: #fff; }
+.dashboard-panel-move { top: 12px; right: 12px; cursor: grab; }
+.dashboard-panel-move:active { cursor: grabbing; }
+.dashboard-panel-resize { right: 7px; bottom: 5px; cursor: nwse-resize; }
+.metric-progress { display: flex; align-items: center; gap: 8px; }
+.metric-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: 7px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #30363d;
+}
+.metric-progress progress::-webkit-progress-bar { background: #30363d; }
+.metric-progress progress::-webkit-progress-value { background: #22c55e; }
+.metric-progress progress::-moz-progress-bar { background: #22c55e; }
+@media (max-width: 850px) {
+  .dashboard-panel-resize { cursor: ns-resize; }
+}

@@ -1,5 +1,5 @@
 """Security receipt history and signed superuser decisions; no bank transfers."""
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import json
 import uuid
@@ -41,6 +41,11 @@ class SecurityMovementSerializer(serializers.ModelSerializer):
         return SecurityMovement.objects.create(**validated_data,kind='received',recorded_by=self.context['request'].user)
 
 
+class SecurityReceiptAmountSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
+    expected_amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
+
+
 class SecurityMovementViewSet(AuditedViewSetMixin,mixins.CreateModelMixin,viewsets.ReadOnlyModelViewSet):
     queryset = SecurityMovement.objects.select_related('original_award__shop','original_award__tenant','recorded_by')
     serializer_class = SecurityMovementSerializer
@@ -51,8 +56,36 @@ class SecurityMovementViewSet(AuditedViewSetMixin,mixins.CreateModelMixin,viewse
     ordering_fields = ['effective_date','created_at']
     ordering = ['effective_date','pk']
 
+    @action(detail=True, methods=['patch'], url_path='correct-amount')
+    def correct_amount(self, request, pk=None):
+        if not request.user.is_superuser:
+            raise PermissionDenied('Only a superuser may correct security receipt amounts.')
+        receipt = self.get_object()
+        if receipt.kind != 'received':
+            raise ValidationError('Only a deposit receipt amount can be corrected here.')
+        values = SecurityReceiptAmountSerializer(data=request.data)
+        values.is_valid(raise_exception=True)
+        receipt._receipt_amount_correction = True
+        receipt._expected_receipt_amount = values.validated_data['expected_amount']
+        receipt.amount = values.validated_data['amount']
+        receipt.save(update_fields=['amount'])
+        return Response(self.get_serializer(receipt).data)
+
     def get_deletion_plan(self):
         raise ValidationError('Security movements are retained financial history.')
+
+
+def security_requirement_suggestion(root):
+    if root.security_required_amount is not None:
+        return None
+    rate = root.rent_revisions.filter(effective_date__lte=root.start_date).order_by('-effective_date').first()
+    if rate is None or (root.rent_basis == 'area' and root.actual_area is None):
+        return None
+    rent = rate.rate if root.rent_basis == 'flat' else rate.rate * root.actual_area
+    rent = rent.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    if rent <= 0:
+        return None
+    return {'initial_monthly_rent': f'{rent:.2f}', 'required_amount': f'{required_security(rent, root):.2f}'}
 
 
 def security_summary(root):
@@ -60,7 +93,8 @@ def security_summary(root):
     totals = {kind:sum((row.amount for row in movements if row.kind==kind),Decimal('0'))
               for kind in ('received','refunded','applied','forfeited')}
     held = totals['received']-totals['refunded']-totals['applied']-totals['forfeited']
-    outstanding = max(Decimal('0'),(root.security_required_amount or Decimal('0'))-totals['received'])
+    outstanding = (max(Decimal('0'), root.security_required_amount - totals['received'])
+                   if root.security_required_amount is not None else None)
     due = root.security_effective_due_date
     return {'id':root.pk,'uuid':str(root.uuid),'register_label':root.register_label,'tenant':root.tenant_id,
         'tenant_name':root.tenant.name,'award_reference':root.award_reference,
@@ -76,7 +110,7 @@ def security_summary(root):
         'extension_reference':root.security_extension_reference,
         'requirement_reference':root.security_requirement_reference,'requirement_reason':root.security_requirement_reason,
         'effective_due_date':due.isoformat() if due else None,
-        'outstanding_requirement':f'{outstanding:.2f}','deposit_overdue':bool(due and due<timezone.localdate() and outstanding),
+        'outstanding_requirement':f'{outstanding:.2f}' if outstanding is not None else None,'deposit_overdue':bool(due and due<timezone.localdate() and outstanding),
         'held':f'{held:.2f}',**{key:f'{value:.2f}' for key,value in totals.items()},
         'refund_review_due':root.security_refund_review_due.isoformat(),'refund_review_status':root.refund_review_status,
         'refund_review_reference':root.refund_review_reference,'refund_review_reason':root.refund_review_reason,
@@ -253,7 +287,14 @@ class SecurityAccountViewSet(AuditedViewSetMixin,viewsets.ReadOnlyModelViewSet):
 
     def retrieve(self,request,*args,**kwargs):
         root = self.get_object()
-        return Response({**security_summary(root),'clearance_issues':refund_issues(root)})
+        offer_due = root.offer_deposit_due_on
+        recorded_offer = {
+            'reference': root.offer_reference,
+            'issued_on': root.offer_issued_on.isoformat() if root.offer_issued_on else None,
+            'pre_order_due_date': offer_due.isoformat() if offer_due and offer_due <= root.letter_issued_on else None,
+        }
+        return Response({**security_summary(root), 'requirement_suggestion': security_requirement_suggestion(root),
+                         'recorded_offer': recorded_offer, 'clearance_issues': refund_issues(root)})
 
     def get_deletion_plan(self):
         raise ValidationError('Security belongs to protected original award history.')

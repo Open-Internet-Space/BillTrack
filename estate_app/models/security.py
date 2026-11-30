@@ -1,4 +1,4 @@
-"""Append-only security receipts and reviewed liability debits."""
+"""Security receipts, audited amount corrections, and reviewed liability debits."""
 from decimal import Decimal
 import uuid
 
@@ -62,9 +62,18 @@ class SecurityMovement(models.Model):
     def clean(self):
         if not self._state.adding:
             previous = type(self).objects.get(pk=self.pk)
-            if any(getattr(previous, field.attname) != getattr(self, field.attname)
-                   for field in self._meta.concrete_fields if field.name != 'id'):
-                raise ValidationError('Security movements are immutable; retain the original financial evidence.')
+            changed = {field.name for field in self._meta.concrete_fields if field.name != 'id'
+                       and getattr(previous, field.attname) != getattr(self, field.attname)}
+            if not changed:
+                return
+            if changed != {'amount'} or self.kind != 'received' or not getattr(self, '_receipt_amount_correction', False):
+                raise ValidationError('Security movements are immutable; use the audited receipt amount correction.')
+            if previous.amount != self._expected_receipt_amount:
+                raise ValidationError('The receipt amount changed. Refresh the record before correcting it.')
+            history = list(self.original_award.security_movements.exclude(pk=self.pk)
+                           .values_list('effective_date', 'pk', 'kind', 'amount'))
+            history.append((self.effective_date, self.pk, self.kind, self.amount))
+            self.validate_balance_history(history)
             return
         if not self.original_award_id or self.amount is None or not self.recorded_by_id:
             return
@@ -85,11 +94,7 @@ class SecurityMovement(models.Model):
             if self.effective_date:
                 history = list(root.security_movements.values_list('effective_date','pk','kind','amount'))
                 history.append((self.effective_date,float('inf'),self.kind,self.amount))
-                held = Decimal('0')
-                for _, _, kind, amount in sorted(history):
-                    held += amount if kind == 'received' else -amount
-                    if held < 0:
-                        raise ValidationError('This effective date would make a historical security balance negative.')
+                self.validate_balance_history(history)
         if self.kind == 'applied':
             target = self.applied_bill or self.applied_charge
             term = target.allotment if target else None
@@ -100,6 +105,14 @@ class SecurityMovement(models.Model):
             outstanding = target.balance_due + (target.penalty if self.applied_bill_id else Decimal('0'))
             if self.amount > outstanding:
                 raise ValidationError('This application exceeds the target obligation balance.')
+
+    @staticmethod
+    def validate_balance_history(history):
+        held = Decimal('0')
+        for _, _, kind, amount in sorted(history):
+            held += amount if kind == 'received' else -amount
+            if held < 0:
+                raise ValidationError('This change would make a historical security balance negative.')
 
     def save(self, *args, **kwargs):
         using = kwargs.get('using') or router.db_for_write(type(self), instance=self)

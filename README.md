@@ -12,11 +12,11 @@ An [Open Internet](https://www.anopeninternet.eu.org/) Project, developed indepe
 
 ## Screenshot demo
 
-Explore 25 screenshots of BillTrack, from allotments and rent revisions to billing, collections, compliance and administration. The gallery uses fictional records.
+Explore BillTrack's dashboard layouts, bulk entry, billing, deposit corrections, compliance and administration. The gallery uses fictional records.
 
 [![BillTrack dashboard showing collection totals, upcoming allotment expiries and outstanding bills](docs/images/demo/dashboard.png)](docs/DEMO.md)
 
-[View all demo screenshots](docs/DEMO.md)
+[View all demo screenshots](docs/DEMO.md) · [Dashboard guide](docs/DASHBOARD.md) · [Bulk entry guide](docs/BULK-ENTRY.md)
 
 ## Releases
 

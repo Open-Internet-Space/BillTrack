@@ -15,6 +15,7 @@ from ..models import Bill, SystemSettings
 from ..activity.api import AuditedViewSetMixin
 from ..serializers import BillListSerializer, BillRangeSerializer, BillSerializer
 from ..estate.billing import annual_revisions
+from .bulk_entry import utility_batch, utility_template
 from ..estate.legacy import bulk_link_confirm, bulk_link_preview, legacy_preview, legacy_confirm
 
 
@@ -80,6 +81,18 @@ class BillViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
     search_fields = ['invoice_no', 'tenant__name', 'tenant__allotment_description', 'allotment__shop__code']
     ordering_fields = ['year', 'month', 'due_date', 'status', 'created_at']
     ordering = ['-year', '-month']
+
+    @action(detail=False, methods=['get'], url_path='monthly-utility-template')
+    def monthly_utility_template(self, request):
+        return utility_template(request)
+
+    @action(detail=False, methods=['post'], url_path='monthly-utility-preview')
+    def monthly_utility_preview(self, request):
+        return utility_batch(request, save=False)
+
+    @action(detail=False, methods=['post'], url_path='monthly-utility-confirm')
+    def monthly_utility_confirm(self, request):
+        return utility_batch(request, save=True)
 
     def get_queryset(self):
         return bill_read_queryset()

@@ -60,7 +60,7 @@ export default class API {
   }
 
   static request(endpoint, options = {}) {
-    const changesData = Boolean(options.method && options.method !== "GET" && endpoint !== "/auth/login/" && endpoint !== "/reports/" && !/^\/(?:estate-charges|estate-security)\/\d+\/decision-preview\/$/.test(endpoint) && !/^\/bills\/(?:\d+\/)?preview\/$/.test(endpoint));
+    const changesData = Boolean(options.method && options.method !== "GET" && endpoint !== "/auth/login/" && endpoint !== "/reports/" && !/(?:bulk|monthly-utility)-preview\/$/.test(endpoint) && !/^\/(?:estate-charges|estate-security)\/\d+\/decision-preview\/$/.test(endpoint) && !/^\/bills\/(?:\d+\/)?preview\/$/.test(endpoint));
     return this.perform(endpoint, { ...options, headers: { ...this.headers(), ...options.headers } },
       response => response.status === 204 ? null : response.json(), changesData);
   }
@@ -108,9 +108,9 @@ export default class API {
     return rows;
   }
 
-  static upload(endpoint, formData) {
+  static upload(endpoint, formData, changesData = true) {
     const headers = this.token ? { Authorization: `Token ${this.token}` } : {};
-    return this.perform(endpoint, { method: "POST", headers, body: formData }, response => response.json(), true);
+    return this.perform(endpoint, { method: "POST", headers, body: formData }, response => response.json(), changesData);
   }
 
   static document(endpoint) {

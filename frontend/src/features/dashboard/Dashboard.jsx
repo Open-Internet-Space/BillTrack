@@ -1,5 +1,6 @@
 import Pagination, { usePagination } from "../../Pagination";
 import RefreshButton from "../../RefreshButton";
+import { DashboardPanels } from "./DashboardPanels";
 import { formatCurrency, formatDate } from "../../shared/format.js";
 
 export function Dashboard({ stats, onOpenBills, refresh, refreshing, estateAttention }) {
@@ -11,7 +12,7 @@ export function Dashboard({ stats, onOpenBills, refresh, refreshing, estateAtten
   const collectionRate = billed ? Math.min(100, Math.round(collected / billed * 100)) : 0;
   const statCards = [
     { label: "Total billed", value: formatCurrency(billed), color: "#60a5fa", note: "Bills and one-off assessments" },
-    { label: "Collected", value: formatCurrency(collected), color: "#22c55e", note: `${collectionRate}% · cash principal receipts` },
+    { label: "Collected", value: formatCurrency(collected), color: "#22c55e", progress: collectionRate },
     { label: "Outstanding", value: formatCurrency(outstanding + penalty), color: "#f87171", note: `${formatCurrency(penalty)} penalty included` },
     { label: "Pending bills", value: Number(stats.unpaid_count || 0) + Number(stats.partial_count || 0), color: "#f0a500", note: `${stats.unpaid_count || 0} unpaid · ${stats.partial_count || 0} partial` },
   ];
@@ -43,19 +44,16 @@ export function Dashboard({ stats, onOpenBills, refresh, refreshing, estateAtten
         {statCards.map(s => <div key={s.label} className="card">
           <div className="metric-label">{s.label}</div>
           <div className="metric-value" style={{ color: s.color }}>{s.value}</div>
-          <div className="metric-note">{s.note}</div>
+          {s.progress === undefined ? <div className="metric-note">{s.note}</div> :
+            <div className="metric-note metric-progress">
+              <progress aria-label="Collection progress" value={s.progress} max={100} />
+              <span>{s.progress}%</span>
+            </div>}
         </div>)}
       </div>
-      {estateAttention}
-      {stats.charge_summary && <p className="payment-guidance">Included above: one-off assessments {formatCurrency(stats.charge_summary.assessed)} · Cash receipts {formatCurrency(stats.charge_summary.paid)} · Security applied {formatCurrency(stats.charge_summary.applied||0)} · Waivers {formatCurrency(stats.charge_summary.waived)} · Outstanding {formatCurrency(stats.charge_summary.outstanding)} ({stats.charge_summary.overdue_count} overdue).</p>}
-      {stats.security_summary && <p className="payment-guidance">Security liability, separate from collections: received {formatCurrency(stats.security_summary.received)} · Held {formatCurrency(stats.security_summary.held)} · Refunded {formatCurrency(stats.security_summary.refunded)} · Applied {formatCurrency(stats.security_summary.applied)} · Forfeited {formatCurrency(stats.security_summary.forfeited)}.</p>}
-      <div className="dashboard-sections">
-        <div className="card collection-summary">
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}><strong style={{ fontSize: 16, fontWeight: 600 }}>Collection progress</strong><span style={{ color: "#22c55e", fontFamily: "'JetBrains Mono',monospace" }}>{collectionRate}%</span></div>
-          <div style={{ height: 9, borderRadius: 8, background: "#30363d", overflow: "hidden", marginBottom: 12 }}><div style={{ width: `${collectionRate}%`, height: "100%", background: "#22c55e", borderRadius: 8 }} /></div>
-          <div style={{ display: "flex", justifyContent: "space-between", color: "#8b949e", fontSize: 12 }}><span>{formatCurrency(collected)} collected</span><span>{formatCurrency(outstanding)} remaining</span></div>
-        </div>
-        <div className="card dashboard-list-card" style={{ padding: 0, overflow: "hidden" }}>
+      <DashboardPanels panels={{
+        attention: { label: 'Allotment and estate attention', content: estateAttention },
+        overdue: { label: 'Most overdue allottees', content: (<div className="card dashboard-list-card" style={{ padding: 0, overflow: "hidden" }}>
           <div className="section-heading"><strong>Most overdue allottees</strong><span>{overdueVendors.length} allottees</span></div>
           <div className="dashboard-list" role="region" aria-label="Most overdue allottees" tabIndex={0}>
           {overdueVendors.length ? overduePagination.pageRows.map(b => <button className="dashboard-entry" key={b.tenant} onClick={() => onOpenBills({ tenant: b.tenant })} aria-label={`View bills for ${(b.tenant_display_name || b.tenant_name)}`} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 12, padding: "12px 20px", borderBottom: "1px solid #21262d", alignItems: "center" }}>
@@ -64,8 +62,8 @@ export function Dashboard({ stats, onOpenBills, refresh, refreshing, estateAtten
           </button>) : <div style={{ padding: 22, color: "#8b949e", fontSize: 13 }}>No overdue bills.</div>}
           </div>
           <div style={{ padding: "0 20px" }}><Pagination pagination={overduePagination} label="overdue allottees" /></div>
-        </div>
-        <div className="card dashboard-list-card" style={{ padding: 0, overflow: "hidden" }}>
+        </div>) },
+        upcoming: { label: 'Upcoming due dates', content: (<div className="card dashboard-list-card" style={{ padding: 0, overflow: "hidden" }}>
           <div className="section-heading"><strong>Upcoming due dates</strong><span>{upcomingBills.length} bills</span></div>
           <div className="dashboard-list" role="region" aria-label="Upcoming due dates" tabIndex={0}>
           {upcomingBills.length ? upcomingPagination.pageRows.map(b => <button className="dashboard-entry" key={b.id} onClick={() => onOpenBills({ tenant: b.tenant, billId: b.id })} aria-label={`View bill ${b.invoice_no || b.id} for ${(b.tenant_display_name || b.tenant_name)}`} style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 12, padding: "12px 20px", borderBottom: "1px solid #21262d", alignItems: "center" }}>
@@ -74,8 +72,8 @@ export function Dashboard({ stats, onOpenBills, refresh, refreshing, estateAtten
           </button>) : <div style={{ padding: 22, color: "#8b949e", fontSize: 13 }}>No upcoming due dates.</div>}
           </div>
           <div style={{ padding: "0 20px" }}><Pagination pagination={upcomingPagination} label="upcoming bills" /></div>
-        </div>
-      </div>
+        </div>) },
+      }} />
     </div>
   );
 }

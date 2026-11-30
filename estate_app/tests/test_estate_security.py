@@ -192,6 +192,65 @@ class SecurityApiTests(TestCase):
         self.api.force_authenticate(self.boss)
         return result
 
+    def test_received_deposit_is_shown_against_suggested_requirement_until_reviewed(self):
+        from estate_app.models import RentRevision
+
+        self.term.offer_reference = 'Synthetic offer'
+        self.term.offer_issued_on = dt.date(2025, 12, 15)
+        self.term.offer_communicated_on = dt.date(2025, 12, 17)
+        self.term.save()
+        self.receive('13700')
+        self.assertIsNone(self.api.get(self.url).data['requirement_suggestion'])
+        for effective_date, amount in ((dt.date(2026, 1, 1), '30.40'), (dt.date(2026, 4, 1), '31.92')):
+            RentRevision.objects.create(original_award=self.term, effective_date=effective_date,
+                                        rate=Decimal(amount), approval_reference='Synthetic rent order',
+                                        reason='Record approved rent schedule')
+        account = self.api.get(self.url).data
+        self.assertEqual(account['recorded_offer'], {
+            'reference': 'Synthetic offer', 'issued_on': '2025-12-15', 'pre_order_due_date': '2025-12-24',
+        })
+        self.assertEqual(account['received'], '13700.00')
+        self.assertEqual(account['held'], '13700.00')
+        self.assertIsNone(account['required_amount'])
+        self.assertIsNone(account['outstanding_requirement'])
+        self.assertFalse(account['deposit_overdue'])
+        self.assertEqual(account['requirement_suggestion'], {
+            'initial_monthly_rent': '4560.00', 'required_amount': '13700.00',
+        })
+        self.confirm({**self.requirement(), 'initial_monthly_rent': '4560.00'})
+        approved = self.api.get(self.url).data
+        self.assertIsNone(approved['requirement_suggestion'])
+        self.assertEqual(approved['required_amount'], '13700.00')
+        self.assertEqual(approved['outstanding_requirement'], '0.00')
+        self.assertEqual(len(approved['movements']), 1)
+
+    def test_correct_existing_receipt_amount_is_audited_and_keeps_original_voucher(self):
+        from estate_app.models import ActivityEntry, SecurityMovement
+        receipt = self.receive().data
+        url = f"/api/security-movements/{receipt['id']}/correct-amount/"
+        payload = {'amount': '950.00', 'expected_amount': '1000.00', 'change_reason': 'Checked original voucher'}
+        self.api.force_authenticate(self.staff)
+        self.assertEqual(self.api.patch(url, payload, format='json').status_code, 403)
+        self.api.force_authenticate(self.boss)
+        updated = self.api.patch(url, payload, format='json')
+        self.assertEqual(updated.status_code, 200, updated.data)
+        self.assertEqual(self.api.get(self.url).data['held'], '950.00')
+        self.assertEqual(SecurityMovement.objects.count(), 1)
+        self.assertEqual(updated.data['reference'], receipt['reference'])
+        self.assertEqual(updated.data['recorded_by'], self.staff.pk)
+        audit = ActivityEntry.objects.get(record_type='estate_app.securitymovement', action='update')
+        self.assertEqual((audit.before['amount'], audit.after['amount']), (1000, 950))
+        self.assertEqual(audit.reason, payload['change_reason'])
+        stale = self.api.patch(url, {**payload, 'amount': '900.00'}, format='json')
+        self.assertEqual(stale.status_code, 400)
+        from estate_app.tests.test_estate_charges import assessed_charge
+        charge = assessed_charge(self.term)
+        self.confirm(dict(action='apply_charge', charge=charge.pk, amount='400', effective_date='2026-11-13',
+                          reference='Approved application', reason='Settle charge from deposit'))
+        overdrawn = self.api.patch(url, {**payload, 'amount': '300.00', 'expected_amount': '950.00'}, format='json')
+        self.assertEqual(overdrawn.status_code, 400)
+        self.assertEqual(self.api.get(self.url).data['held'], '550.00')
+
     def test_carry_forward_records_renewal_choice_without_a_second_receipt(self):
         from estate_app.models import ActivityEntry, SecurityMovement
 

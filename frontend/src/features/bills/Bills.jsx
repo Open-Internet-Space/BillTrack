@@ -176,6 +176,7 @@ export function Bills({ user, bills, tenants, setBills, setModal, refresh, revis
           {user.is_superuser && <button type="button" className="btn-ghost" disabled={!canLinkSelection}
             title="Select unlinked historical bills for one allottee"
             onClick={() => setLinkSelection(selectedForLink)}>Link selected bills ({selectedBillIds.length})</button>}
+          <button className="btn-ghost" onClick={() => setModal({ type: "bulkUtilities" })}>Bulk monthly utilities</button>
           <button className="btn-primary" onClick={() => setModal({ type: "addBill", tenant: filters.tenant !== "all" ? filters.tenant : undefined, allotment: filters.allotment })}>+ Raise Bill</button>
         </div>
       </div>

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Move and resize the Dashboard attention, overdue, and upcoming dates panels. Layout preferences are saved in the current browser. Collection progress appears inside **Collected**. Use estate reports for detailed charges and security liability.
+- Create allotment profiles and bill monthly utilities in batches from in-app tables or downloadable XLSX and XML templates. Monthly utility bills use the recorded rent schedule.
+- Edit the prefilled deposit requirement from the saved offer and rent schedule. A superuser can correct the amount of an existing receipt, with the original amount and reason retained in Activity History.
+
 - The Dashboard opens with a summary and compact due-item data, so sign-in no longer waits for the full bills and allottee registers. Registers load when opened, with their existing filters and refresh controls. The first dashboard read also handles the default penalty rate when no settings row has been saved.
 - Staff can add named compliance requirements to an allotment term, flag non-compliance, revise a shortfall, or mark it resolved. Admin lists the shortfall alongside each requirement and links directly to its editable record. The audit history records the written reasons.
 - Public BillTrack adds migration `0035_requirement_details` for the optional requirement title. Existing compliance, billing and payment records are preserved.

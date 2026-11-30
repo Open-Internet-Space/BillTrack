@@ -13,7 +13,7 @@ Explore the local BillTrack build with fictional estate records, invoices and re
 ## Getting started
 
 <details open>
-<summary>View 2 screenshots</summary>
+<summary>View 3 screenshots</summary>
 
 ### Sign-in and account recovery
 
@@ -21,18 +21,28 @@ Explore the local BillTrack build with fictional estate records, invoices and re
 
 ### Dashboard
 
-![Collection totals, outstanding bills and upcoming allotment expiries](images/demo/dashboard.png)
+![Collected card with progress and the three adjustable dashboard panels](images/demo/dashboard.png)
+
+### Rearranged dashboard
+
+![Dashboard panels reordered and resized while the summary cards stay at the top](images/demo/dashboard-arranged.png)
+
+See [Dashboard layout and collections](DASHBOARD.md) for the move and resize controls.
 
 </details>
 
 ## Allotments and rent
 
 <details>
-<summary>View 5 screenshots</summary>
+<summary>View 6 screenshots</summary>
 
 ### Allotments register
 
 ![Search, status filters and term history actions in the allotments register](images/demo/allotments.png)
+
+### Bulk allotments
+
+![Direct entry grid for multiple allotment profiles with XLSX and XML template downloads](images/demo/bulk-allotments.png)
 
 ### Premises register
 
@@ -55,11 +65,15 @@ Explore the local BillTrack build with fictional estate records, invoices and re
 ## Billing and printable demands
 
 <details>
-<summary>View 6 screenshots</summary>
+<summary>View 7 screenshots</summary>
 
 ### Bills register
 
 ![Invoice filters, balances, payment status and row actions](images/demo/bills.png)
+
+### Bulk monthly utilities
+
+![Monthly utility batch preview showing saved rent, electricity readings, water, and the total](images/demo/bulk-utilities.png)
 
 ### Holiday rent waiver
 
@@ -86,7 +100,7 @@ Explore the local BillTrack build with fictional estate records, invoices and re
 ## Collections and security deposits
 
 <details>
-<summary>View 4 screenshots</summary>
+<summary>View 5 screenshots</summary>
 
 ### Payment receipts
 
@@ -103,6 +117,10 @@ Explore the local BillTrack build with fictional estate records, invoices and re
 ### Security deposit ledger
 
 ![Deposit requirement, receipt and refund clearance for the original award](images/demo/security-deposit.png)
+
+### Correct a deposited amount
+
+![Existing deposit amount and correction reason fields for a recorded voucher](images/demo/deposit-correction.png)
 
 </details>
 

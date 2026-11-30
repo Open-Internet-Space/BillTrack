@@ -1,5 +1,6 @@
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -8,6 +9,8 @@ from ..models import Tenant
 from ..activity.api import AuditedViewSetMixin
 from ..serializers import TenantSerializer
 from ..estate.api import AllotmentSerializer
+from .bulk_entry import ALLOTMENT_COLUMNS, allotment_batch
+from .bulk_files import download_template
 
 
 class TenantViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
@@ -23,6 +26,18 @@ class TenantViewSet(AuditedViewSetMixin, viewsets.ModelViewSet):
         'award_reference', 'letter_issued_on', 'start_date', 'end_date', 'rent_basis',
         'actual_area', 'measurement_reference', 'accepted_rate_amount', 'approved_rate_reference',
     })
+
+    @action(detail=False, methods=['get'], url_path='bulk-template')
+    def bulk_template(self, request):
+        return download_template('allotments', ALLOTMENT_COLUMNS, request.query_params.get('format_type', 'xlsx'))
+
+    @action(detail=False, methods=['post'], url_path='bulk-preview')
+    def bulk_preview(self, request):
+        return allotment_batch(request, save=False)
+
+    @action(detail=False, methods=['post'], url_path='bulk-confirm')
+    def bulk_confirm(self, request):
+        return allotment_batch(request, save=True)
 
     def save_contract(self, tenant):
         if 'contract' not in self.request.data:

@@ -17,6 +17,7 @@ import { BillDispatchForm } from "./features/bills/BillDispatchForm.jsx";
 import { BillReceipts } from "./features/payments/BillReceipts";
 import { PaymentForm } from "./features/payments/PaymentForm.jsx";
 import { ModalOverlay } from "./shared/ModalOverlay.jsx";
+import { BulkEntryForm } from "./shared/BulkEntryForm.jsx";
 import { Sidebar } from "./shared/Sidebar.jsx";
 import { allotteeLabel } from "./shared/format";
 import { ToastNotification } from "./shared/ToastNotification.jsx";
@@ -26,7 +27,7 @@ import { PremisesPage } from "./features/estate/PremisesPage.jsx";
 import { CompliancePage } from "./features/estate/CompliancePage";
 import { EstateAttention } from "./features/estate/EstateAttention.jsx";
 import { ChargeForm, ChargePaymentForm, ChargeDecisionForm } from './features/estate/EstateCharges';
-import { SecurityReceiptForm, SecurityDecisionForm } from './features/estate/EstateSecurity';
+import { SecurityReceiptCorrectionForm, SecurityReceiptForm, SecurityDecisionForm } from './features/estate/EstateSecurity';
 import { ShopForm, AllotmentForm, RequirementActionForm, RequirementForm, RentRevisionForm } from "./features/estate/EstateForms.jsx";
 import "./features/estate/estate.css";
 
@@ -311,6 +312,11 @@ export default function App() {
           {modal.type === 'securityReceipt' && <SecurityReceiptForm account={modal.account} onClose={closeModal} onSave={data=>saveModal(async()=>{
             await API.post('/security-movements/',data);refreshData();showToast('Deposit receipt recorded');
           })} />}
+          {modal.type === 'securityReceiptCorrection' && <SecurityReceiptCorrectionForm account={modal.account} receipts={modal.receipts}
+            onClose={closeModal} onSave={(receiptId,data)=>saveModal(async()=>{
+              await API.patch(`/security-movements/${receiptId}/correct-amount/`,data);
+              refreshData();showToast('Deposited amount corrected');
+            })} />}
           {modal.type === 'securityDecision' && <SecurityDecisionForm account={modal.account} action={modal.action} chain={modal.chain} onClose={closeModal} onSave={data=>saveModal(async()=>{
             await API.post(`/estate-security/${modal.account.id}/apply-decision/`,data);refreshData();showToast('Reviewed security decision recorded');
           })} />}
@@ -351,6 +357,12 @@ export default function App() {
             if(modal.data) await API.patch(`/rent-revisions/${modal.data.id}/`,data); else await API.post('/rent-revisions/',data);
             refreshData(); showToast('Reviewed rent rate saved');
           })} />}
+          {(modal.type === "bulkAllotments" || modal.type === "bulkUtilities") && <BulkEntryForm
+            utilities={modal.type === "bulkUtilities"} onClose={closeModal} onCommit={save => saveModal(async () => {
+              const result = await save();
+              refreshData();
+              showToast(result.created_count + (modal.type === "bulkUtilities" ? " bill(s) created" : " allotment profile(s) created"));
+            })} />}
           {modal.type === "addTenant" && <TenantForm premisesEnabled={user.premises_enabled} additionalDetails={user.allotment_details_enabled} estateRules={user.estate_rules} onSave={data => saveModal(async () => {
             await API.post("/tenants/", data);
             refreshData();

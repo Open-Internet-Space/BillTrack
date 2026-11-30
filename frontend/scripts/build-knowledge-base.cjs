@@ -4,9 +4,11 @@ const MarkdownIt = require('markdown-it');
 
 const guides = [
   ['Daily work', 'ESTATE-WORKFLOW', 'Allotment register and estate workflows', 'Find allotments, record terms and handovers, and track expiry, charges and deposits.'],
+  ['Daily work', 'DASHBOARD', 'Arrange the dashboard and view collections', 'Move and resize attention panels and read collection progress.'],
   ['Daily work', 'BILLTRACK-RULES', 'BillTrack rules reference', 'Check allotment dates, rent, dues, security deposits and the settings that govern them.'],
   ['Daily work', 'EXTENSIONS-AND-SECURITY-DEPOSITS', 'Extensions and security deposits', 'Assess and print extension fees, link renewals, review and carry forward deposits, and record date exceptions.'],
   ['Daily work', 'LISTS-AND-FILTERS', 'Find records and use filters', 'Search, filter, refresh and move through bills, payments and allotments.'],
+  ['Daily work', 'BULK-ENTRY', 'Bulk allotments and monthly utilities', 'Enter multiple rows in BillTrack or upload XLSX and XML templates.'],
   ['Billing and collections', 'RECEIPT-BILLING', 'Legacy bill receipt and deadlines', 'Confirm receipt and understand the five-day rule for older bills.'],
   ['Billing and collections', 'INVOICES-AND-SETTINGS', 'Print invoices and set invoice layout', 'Print one bill or a selection and manage invoice branding.'],
   ['Billing and collections', 'REPORTS', 'Reports and exports', 'Review estate dues, cash receipts, held security and historical reports.'],
