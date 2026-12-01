@@ -1,12 +1,14 @@
 # Changelog
 
-## Unreleased
+## v2.2.2 LTS — 1 December 2026
 
 - Added MoU or go-ahead authority for allotments and renewals. Staff can record a referenced decision that a security deposit does not apply.
 - Added open-ended government programme allotments and contractor terms that end on recorded work completion. Billing observes the recorded closure and keeps previous invoices linked.
-- Updated the estate workflow, rules, API, billing, and data transfer guides.
+- Updated the estate workflow, rules, API, billing, and data transfer guides. Django remains pinned to 5.2.19 LTS.
 
-## v2.2.1 LTS — 1 December 2026
+See the [release and upgrade guide](docs/RELEASE-v2.2.2.md).
+
+## v2.2.1 — 1 December 2026
 
 - Added temporary extensions that can be billed pending a meeting decision. Regularise the same term after approval and settlement of the applicable fee.
 - Added per-allottee warning tolerance and overdue-day counts. Bills and the estate dashboard flag payment warnings and electricity disconnection notices.
@@ -14,7 +16,7 @@
 - Added 33 email placeholders and a picker for inserting resolved values into a generated draft.
 - Displayed confirmed receipt dates in report previews and downloads and added bottom navigation to multi-page lists.
 
-See the [release and upgrade guide](docs/RELEASE-v2.2.1.md). The pinned dependencies, including Django 5.2.19 LTS, carry forward.
+See the [v2.2.1 release and upgrade guide](docs/RELEASE-v2.2.1.md). The pinned dependencies, including Django 5.2.19 LTS, carry forward.
 
 ## v2.2.0 LTS — 30 November 2026
 

@@ -1,6 +1,6 @@
 # Private clean repository preparation
 
-This document records the preparation of the public BillTrack source before its first release. For current installation, release and migration information, use the [LTS guide](RELEASE-v2.2.1.md).
+This document records the preparation of the public BillTrack source before its first release. For current installation, release and migration information, use the [v2.2.2 LTS guide](RELEASE-v2.2.2.md).
 
 This is a new, initially private BillTrack repository for fresh installations. It contains a reviewed source snapshot, generic documentation/branding, synthetic tests and a new initial schema. Old Git history, tags, issues, Actions logs, deployment archives, institutional images and operational narratives are not imported.
 

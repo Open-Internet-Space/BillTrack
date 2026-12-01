@@ -2,7 +2,7 @@
 
 **Start with [Setup and updates](SETUP.md).** It explains the two folders, how updates reach the office and which instructions apply to your task.
 
-The MoU, security deposit exemption, and undated term guides describe the current `master` branch. See the [Unreleased changelog](../CHANGELOG.md#unreleased) for changes after the tagged LTS.
+The MoU, security deposit exemption, and undated term guides are included in the current v2.2.2 LTS release. See the [v2.2.2 release notes](RELEASE-v2.2.2.md).
 
 Superuser corrections and retained before/after snapshots: [Activity log](ACTIVITY-HISTORY.md).
 
@@ -40,7 +40,7 @@ The clean repository has a new database history. Its new-install commands are no
 
 ## Upgrade and reference guides
 
-- [BillTrack v2.2.1 LTS release and upgrade guide](RELEASE-v2.2.1.md)
+- [BillTrack v2.2.2 LTS release and upgrade guide](RELEASE-v2.2.2.md)
 - [Upgrade to BillTrack v2.1.0](UPGRADE-V2.1.md)
 - [BillTrack rules reference](BILLTRACK-RULES.md)
 - [Selective export and import](ADMIN-DATA-TRANSFER.md)

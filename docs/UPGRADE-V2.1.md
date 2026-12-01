@@ -1,6 +1,6 @@
 # Upgrade BillTrack from v2.0.0 to v2.1.0
 
-BillTrack v2.1.0 introduced Django 5.2 LTS and the Vite frontend build. It uses Django 5.2.19. Use the release source and package pins together. **Do not upgrade Django independently.** The v2.2.1 LTS guide covers upgrades from v2.1.0. [BillTrack v2.1.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0) · [v2.2.1 LTS upgrade guide](RELEASE-v2.2.1.md)
+BillTrack v2.1.0 introduced Django 5.2 LTS and the Vite frontend build. It uses Django 5.2.19. Use the release source and package pins together. **Do not upgrade Django independently.** The v2.2.2 LTS guide covers upgrades from v2.1.0. [BillTrack v2.1.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0) · [v2.2.2 LTS upgrade guide](RELEASE-v2.2.2.md)
 
 ## Choose the right upgrade path
 

@@ -1,6 +1,6 @@
-# BillTrack v2.2.1 LTS
+# BillTrack v2.2.1
 
-Released 1 December 2026. BillTrack v2.2.1 is the current stable release in the 2.2 LTS line. It includes the installers, offline setup, compliance workflows and security pins from v2.2.0.
+Released 1 December 2026. This historical release is superseded by BillTrack v2.2.2 LTS. It includes the installers, offline setup, compliance workflows and security pins from v2.2.0.
 
 ## What changed
 
@@ -22,4 +22,4 @@ For recovery, use the source, static files, settings and database that belong to
 
 ## Fresh installation
 
-Download the tagged source archive. Follow the [Windows setup](SETUP-WINDOWS.md), [Linux setup](SETUP-LINUX.md), or [offline setup](SETUP-OFFLINE.md) guide. [BillTrack v2.2.1 LTS download](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.1)
+Download the tagged source archive. Follow the [Windows setup](SETUP-WINDOWS.md), [Linux setup](SETUP-LINUX.md), or [offline setup](SETUP-OFFLINE.md) guide. [BillTrack v2.2.1 download](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.1)
