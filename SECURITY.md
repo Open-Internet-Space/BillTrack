@@ -2,7 +2,7 @@
 
 Report vulnerabilities privately to the repository owner. Describe the affected version and omit credentials and real records.
 
-BillTrack **2.2 LTS** is the maintenance line for security and reliability fixes. BillTrack v2.2.0 pins **Django 5.2.19 LTS**. BillTrack v2.0.0 used Django 4.2, which is past its upstream support window. Install the release’s exact pins and do not upgrade Django independently. Rehearse a compatible BillTrack update on a private copy before rollout. [BillTrack 2.2 release and upgrade guide](docs/RELEASE-v2.2.0.md) · [Django support matrix](https://www.djangoproject.com/download/#supported-versions)
+BillTrack **2.2 LTS** is the maintenance line for security and reliability fixes. BillTrack v2.2.1 pins **Django 5.2.19 LTS**. BillTrack v2.0.0 used Django 4.2, which is past its upstream support window. Install the release’s exact pins and do not upgrade Django independently. Rehearse a compatible BillTrack update on a private copy before rollout. [BillTrack 2.2 release and upgrade guide](docs/RELEASE-v2.2.1.md) · [Django support matrix](https://www.djangoproject.com/download/#supported-versions)
 
 ## Dependency maintenance and Dependabot
 

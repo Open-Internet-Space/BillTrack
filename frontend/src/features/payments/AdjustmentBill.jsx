@@ -1,4 +1,4 @@
-import Pagination, { usePagination } from "../../Pagination";
+import Pagination, { BottomPagination, usePagination } from "../../Pagination";
 import { formatCurrency, formatDate } from "../../shared/format.js";
 
 export function AdjustmentBill({ bill, splits, allSplits, resetKey, onEditReceipt }) {
@@ -36,5 +36,6 @@ export function AdjustmentBill({ bill, splits, allSplits, resetKey, onEditReceip
         <td style={{ padding: "10px 14px" }}>{formatCurrency(p.penalty_paid)}</td>
       </tr>)}</tbody>
     </table>
+    {pagination.pageCount > 1 && <div style={{ padding: "0 16px" }}><BottomPagination pagination={pagination} label="payments" /></div>}
   </div>;
 }

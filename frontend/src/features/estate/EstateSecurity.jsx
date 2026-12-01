@@ -20,6 +20,7 @@ export function EstateSecurity({originalAward,term,chain,revision,setModal,user}
     return()=>{active=false;};
   },[originalAward,revision,retry]);
   const account=state.account;
+  const canCorrect = user?.is_superuser && user.record_corrections_enabled !== false;
   const receipts = account?.movements.filter(movement => movement.kind === 'received') || [];
   return <section className="estate-detail" aria-label="Security deposit">
     <h3>Security deposit · original award</h3>
@@ -36,13 +37,17 @@ export function EstateSecurity({originalAward,term,chain,revision,setModal,user}
         {term?.renewal_of && <div><dt>Deposit carry-forward for this extension</dt><dd>{term.carry_forward_deposit ? 'Recorded' : 'Not recorded'}</dd></div>}
         <div><dt>Refunded / applied / forfeited</dt><dd>{formatCurrency(account.refunded)} / {formatCurrency(account.applied)} / {formatCurrency(account.forfeited)}</dd></div>
         <div><dt>Refund review deadline / state</dt><dd>{formatDate(account.refund_review_due)} · {account.refund_review_status} · {account.refund_review_reference||'No clearance recorded'}</dd></div>
+        {account.refund_review_status === 'exception' && <div><dt>Refund exception reason</dt>
+          <dd>{account.refund_review_reason || 'Not recorded'}</dd>
+          {canCorrect && <button className="btn-ghost" onClick={()=>setModal({type:'securityEvidenceCorrection',account})}>Correct refund exception</button>}
+        </div>}
       </dl>
       {account.required_amount === null && <p className="payment-guidance">Deposit receipts appear in the ledger. {user?.is_superuser ? 'Use Edit deposit requirement to confirm the approved amount and calculate any balance due.' : 'A superuser must review the requirement before the balance due can be confirmed.'}</p>}
       {account.clearance_issues?.length>0&&<details><summary>Matters requiring clearance before a normal refund ({account.clearance_issues.length})</summary><ul>{account.clearance_issues.map((issue,index)=><li key={index}>{issue}</li>)}</ul></details>}
       <div className="estate-actions">
-        {user?.is_superuser && <button className="btn-ghost" onClick={()=>setModal({type:'securityDecision',account,action:'requirement',chain})}>{actionLabel.requirement}</button>}
+        {canCorrect && <button className="btn-ghost" onClick={()=>setModal({type:'securityDecision',account,action:'requirement',chain})}>{actionLabel.requirement}</button>}
         {receipts.length === 0 && <button className="btn-ghost" onClick={()=>setModal({type:'securityReceipt',account})}>Record deposit receipt</button>}
-        {receipts.length > 0 && user?.is_superuser && <button className="btn-ghost" onClick={()=>setModal({type:'securityReceiptCorrection',account,receipts})}>Edit deposited amount</button>}
+        {receipts.length > 0 && canCorrect && <button className="btn-ghost" onClick={()=>setModal({type:'securityReceiptCorrection',account,receipts})}>Edit deposited amount</button>}
         {user?.is_superuser && ['apply_bill', 'apply_charge', 'refund', 'forfeit'].map(action =>
           <button key={action} className="btn-ghost" disabled={Number(account.held)<=0} onClick={()=>setModal({type:'securityDecision',account,action,chain})}>{actionLabel[action]}</button>)}
       </div>
@@ -50,9 +55,37 @@ export function EstateSecurity({originalAward,term,chain,revision,setModal,user}
         <summary>Additional deposit payment</summary>
         <button className="btn-ghost" onClick={()=>setModal({type:'securityReceipt',account})}>Record additional receipt</button>
       </details>}
-      {account.movements.length?<ul className="estate-history">{account.movements.map(movement=><li key={movement.id}><span>{formatDate(movement.effective_date)} · {movement.kind} · {formatCurrency(movement.amount)} · {movement.reference} · {movement.recorded_by_name}<small>{movement.reason}{movement.transaction_id && ` · Transaction ${movement.transaction_id}`}{movement.operation_id&&` · Operation ${movement.operation_id}`}</small></span></li>)}</ul>:<p>No security receipts or movements recorded.</p>}
+      {account.movements.length?<ul className="estate-history">{account.movements.map(movement=><li key={movement.id}><span>{formatDate(movement.effective_date)} · {movement.kind} · {formatCurrency(movement.amount)} · {movement.reference} · {movement.recorded_by_name}<small>{movement.reason}{movement.transaction_id && ` · Transaction ${movement.transaction_id}`}{movement.operation_id&&` · Operation ${movement.operation_id}`}</small></span>
+        {canCorrect && <button className="btn-ghost" onClick={()=>setModal({type:'securityEvidenceCorrection',account,movement})}>Correct movement evidence</button>}
+      </li>)}</ul>:<p>No security receipts or movements recorded.</p>}
     </>}
   </section>;
+}
+
+export function SecurityEvidenceCorrectionForm({ account, movement, onSave, onClose }) {
+  const editablePosting = movement && movement.kind !== 'applied';
+  const [form, setForm] = useState({
+    reference: (movement ? movement.reference : account.refund_review_reference) || '',
+    reason: (movement ? movement.reason : account.refund_review_reason) || '',
+    ...(movement ? { transaction_id: movement.transaction_id || '' } : {}),
+    ...(editablePosting ? { amount: movement.amount, effective_date: movement.effective_date } : {}),
+    change_reason: '',
+  });
+  const set = key => value => setForm(current => ({ ...current, [key]: value }));
+  return <form className="estate-form" onSubmit={event => { event.preventDefault(); onSave(form); }}>
+    <h2 id="modal-title">{movement ? 'Correct security movement evidence' : 'Correct refund exception'}</h2>
+    <div className="estate-form-grid">
+      <Field id="correct-security-reference" label="Reference" value={form.reference} onChange={set('reference')} maxLength={250} required />
+      <Field id="correct-security-evidence" label="Recorded evidence or exception reason" value={form.reason} onChange={set('reason')} maxLength={2000} required />
+      {movement && <Field id="correct-security-transaction" label="Transaction ID" value={form.transaction_id} onChange={set('transaction_id')} maxLength={250} />}
+      {editablePosting && <>
+        <Field id="correct-security-receipt-amount" label="Recorded amount (₹)" value={form.amount} onChange={set('amount')} type="number" min="0.01" step="0.01" required />
+        <Field id="correct-security-receipt-date" label="Effective date" value={form.effective_date} onChange={set('effective_date')} type="date" max={today()} required />
+      </>}
+      <Field id="correct-security-justification" label="Reason for this correction" value={form.change_reason} onChange={set('change_reason')} maxLength={2000} required />
+    </div>
+    <FormActions onClose={onClose} label="Save correction" />
+  </form>;
 }
 
 export function SecurityReceiptCorrectionForm({ account, receipts, onSave, onClose }) {

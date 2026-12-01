@@ -3,7 +3,7 @@ import { BillFilters } from "./BillFilters";
 import { BillTable } from "./BillTable";
 import { BulkBillLinkForm } from "./BulkBillLinkForm";
 import { useState, useEffect, useMemo } from "react";
-import { usePagination } from "../../Pagination";
+import { BottomPagination, usePagination } from "../../Pagination";
 import { matchesSearch } from "../../Filters";
 import RefreshButton from "../../RefreshButton";
 import API from "../../api";
@@ -186,6 +186,7 @@ export function Bills({ user, bills, tenants, setBills, setModal, refresh, revis
       <BillTable user={user} allSelected={allSelected} toggleAllBills={toggleAllBills} canSelectAll={selectablePageRows.length > 0} pageRows={pageRows} selectedSet={selectedSet} toggleBillSelection={toggleBillSelection} openInvoice={openInvoice} setModal={setModal} deleteBill={deleteBill}
         openDemand={charge => openPrintDocument(`/estate-charges/${charge.id}/demand/`, showToast, 'extension fee demand')}
         openCharge={charge => onOpenEstate({ tenant: charge.tenant, allotment: charge.allotment, charge: charge.id })} />
+      <BottomPagination pagination={pagination} label="bills" />
       {linkSelection && <BulkBillLinkForm bills={linkSelection} onClose={() => setLinkSelection(null)} onLinked={count => {
         setLinkSelection(null);
         setSelectedBillIds([]);

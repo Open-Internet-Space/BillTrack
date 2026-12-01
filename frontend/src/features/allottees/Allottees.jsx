@@ -1,5 +1,5 @@
 import { allotteeLabel } from "../../shared/format.js";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Pagination, { usePagination } from "../../Pagination";
 import FilterBar, { matchesSearch } from "../../Filters";
 import RefreshButton from "../../RefreshButton";
@@ -7,6 +7,7 @@ import { TypeBadge } from "../../shared/Badges.jsx";
 
 export function Allottees({ tenants, onOpenBills, onOpenDraft, onOpenEstate, onOpenRentRates, onDelete, deleting, setModal, refresh, refreshing, premisesEnabled }) {
   const [filters, setFilters] = useState({ search: "", type: "all", active: "all", sort: "name" });
+  const tableRef = useRef(null);
   const tenantRows = Array.isArray(tenants) ? tenants : [];
   const types = [...new Set(tenantRows.map(t => t.type).filter(Boolean))].sort();
   const filteredRows = tenantRows.filter(t => matchesSearch(filters.search, allotteeLabel(t), t.uuid, t.contact, t.email, t.gstin)
@@ -24,6 +25,11 @@ export function Allottees({ tenants, onOpenBills, onOpenDraft, onOpenEstate, onO
     return periodOrder || allotteeLabel(a).localeCompare(allotteeLabel(b));
   });
   const pagination = usePagination(filteredRows, filters);
+  const showResults = () => {
+    const table = tableRef.current;
+    table?.focus({ preventScroll: true });
+    table?.scrollIntoView?.({ block: "start" });
+  };
   return (
     <div>
       <div className="page-toolbar" style={{ display: "flex", justifyContent: "space-between", marginBottom: 22 }}>
@@ -42,7 +48,7 @@ export function Allottees({ tenants, onOpenBills, onOpenDraft, onOpenEstate, onO
         <label htmlFor="tenants-sort">Sort by<select id="tenants-sort" className="inp" value={filters.sort} onChange={e => setFilters(f => ({ ...f, sort: e.target.value }))}><option value="name">Name (A–Z)</option><option value="billed_asc">Last billed: oldest first</option><option value="billed_desc">Last billed: newest first</option></select></label>
       </FilterBar>
       <Pagination pagination={pagination} label="allotments" />
-      <div className="card table-scroll" tabIndex={0} role="region" aria-label="Scrollable records" style={{ padding: 0 }}>
+      <div ref={tableRef} className="card table-scroll" tabIndex={0} role="region" aria-label="Scrollable records" style={{ padding: 0 }}>
         <table>
           <thead>
             <tr style={{ borderBottom: "1px solid #21262d" }}>
@@ -89,6 +95,8 @@ export function Allottees({ tenants, onOpenBills, onOpenDraft, onOpenEstate, onO
           </tbody>
         </table>
       </div>
+      {pagination.pageCount > 1 && <Pagination pagination={pagination} label="allotments"
+        navigationLabel="Allotments pagination below table" onNavigate={showResults} />}
     </div>
   );
 }

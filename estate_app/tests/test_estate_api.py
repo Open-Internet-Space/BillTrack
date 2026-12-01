@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from estate_app.models import Shop, SystemSettings, Tenant
+from estate_app.models import ActivityEntry, Bill, Payment, Shop, SystemSettings, Tenant
 
 
 class EstateApiTests(TestCase):
@@ -30,6 +30,50 @@ class EstateApiTests(TestCase):
         response = self.api.post('/api/allotments/', self.payload(**changes), format='json')
         self.assertEqual(response.status_code, 201, response.content)
         return response.data
+
+    def test_switch_controls_audited_corrections_in_app_and_admin(self):
+        term = self.create_term(source_notice='', letter_issued_on='2026-01-14',
+                                exception_reference='Original approval', exception_reason='Earlier start approved')
+        url = f"/api/allotments/{term['id']}/"
+        fields = {'exception_reference': 'Corrected approval', 'exception_reason': 'Earlier commencement confirmed'}
+        self.assertTrue(SystemSettings.feature_enabled('record_corrections_enabled'))
+        self.assertEqual(self.api.patch(url, fields, format='json').status_code, 400)
+        corrected = self.api.patch(url, {**fields, 'change_reason': 'Verified signed approval'}, format='json')
+        self.assertEqual(corrected.status_code, 200, corrected.data)
+        entry = ActivityEntry.objects.get(record_type='estate_app.allotment', reason='Verified signed approval', action='update')
+        self.assertEqual(entry.before['exception_reference'], 'Original approval')
+        self.assertEqual(entry.after['exception_reference'], 'Corrected approval')
+        settings = SystemSettings.get_settings()
+        settings.record_corrections_enabled = False
+        settings.save()
+        self.assertEqual(self.api.get(url).data['exception_reason'], fields['exception_reason'])
+        self.assertEqual(self.api.patch(url, {**fields, 'change_reason': 'Second review'}, format='json').status_code, 403)
+        self.assertEqual(self.api.patch(f'/api/tenants/{self.tenant.pk}/',
+                                       {'name': 'New name', 'change_reason': 'Correct name'}, format='json').status_code, 403)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(f"/admin/estate_app/allotment/{term['id']}/change/", fields).status_code, 403)
+        self.assertEqual(self.client.get(f'/admin/estate_app/systemsettings/{settings.pk}/change/').status_code, 200)
+
+    def test_collection_alerts_use_saved_overdue_tolerance_and_confirmed_due_date(self):
+        issue = dt.date(2026, 8, 1)
+        bill = Bill.objects.create(tenant=self.tenant, year=2026, month=8, rent=100, issue_date=issue)
+        self.assertEqual(self.tenant.due_tolerance_days, 50)
+        url = f'/api/bills/{bill.pk}/'
+        for days, expected in [(50, ''), (51, 'warning'), (70, 'warning'), (71, 'electricity_escalation')]:
+            with self.subTest(days=days), patch('django.utils.timezone.localdate', return_value=bill.due_date + dt.timedelta(days=days)):
+                response = self.api.get(url)
+                self.assertEqual(response.data['payment_days_overdue'], days)
+                self.assertEqual(response.data['collection_alert'], expected)
+        date = bill.due_date + dt.timedelta(days=71)
+        with patch('django.utils.timezone.localdate', return_value=date):
+            attention = self.api.get('/api/estate/attention/', {'kind': 'collection_electricity_escalation'})
+            self.assertEqual([(row['bill'], row['days_overdue']) for row in attention.data['results']], [(bill.pk, 71)])
+            Payment.objects.create(bill=bill, amount=bill.total_amount, payment_date=issue)
+            self.assertEqual(self.api.get(url).data['collection_alert'], '')
+        url = f'/api/tenants/{self.tenant.pk}/'
+        change = {'due_tolerance_days': 25, 'change_reason': 'Approved collection review interval'}
+        self.assertEqual(self.api.patch(url, change, format='json').data['due_tolerance_days'], 25)
+        self.assertEqual(self.api.patch(url, {**change, 'due_tolerance_days': 70}, format='json').status_code, 400)
 
     def test_date_exception_saves_approval_and_reason_with_additional_details_off(self):
         from estate_app.data_transfer.serialization import export_data, validate_data

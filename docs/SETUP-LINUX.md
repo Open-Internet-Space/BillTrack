@@ -15,7 +15,7 @@ These instructions create a **new installation with an empty database**. They do
    npm --version
    ```
 
-2. Download and extract the BillTrack v2.2.0 LTS source archive to a new local folder. Open a terminal in the folder that contains both `manage.py` and `install_billtrack.sh`. [BillTrack v2.2.0 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.0)
+2. Download and extract the BillTrack v2.2.1 LTS source archive to a new local folder. Open a terminal in the folder that contains both `manage.py` and `install_billtrack.sh`. [BillTrack v2.2.1 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.1)
 3. Run `sh install_billtrack.sh`. The installer prepares the pinned Python packages, private settings, browser files and database. It also verifies PDF generation and prompts for the administrator account. Password characters are hidden while you type. An existing database stops the launcher and an existing `.env` is preserved.
 4. Run `sh install_billtrack.sh --start`. Open <http://127.0.0.1:8000/> and check sign-in, the dashboard and <http://127.0.0.1:8000/admin/>. Keep the terminal open while running manually. Press **Ctrl+C** to stop it.
 
@@ -25,7 +25,7 @@ If you cancel at the administrator prompt, run `.venv/bin/python manage.py creat
 
 Use Python 3.11 or 3.12 for the launcher, Node.js 22.22.2+ in the 22 series, 24.15+ in the 24 series, or 26+ with npm, and the Pango/font libraries WeasyPrint needs for PDFs. Package names vary across Linux distributions.
 
-Download and extract the BillTrack v2.2.0 LTS source archive, or clone the repository and check out that tag in a new folder. Open a terminal in the folder containing `manage.py`. Use a separate folder, database, uploads and settings for testing. [BillTrack v2.2.0 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.0)
+Download and extract the BillTrack v2.2.1 LTS source archive, or clone the repository and check out that tag in a new folder. Open a terminal in the folder containing `manage.py`. Use a separate folder, database, uploads and settings for testing. [BillTrack v2.2.1 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.1)
 
 ## 2. Install the Python packages
 

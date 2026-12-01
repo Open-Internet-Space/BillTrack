@@ -1,9 +1,12 @@
 from django.db import models
-from django.core.validators import RegexValidator
+from django.core.validators import MaxValueValidator, RegexValidator
 from decimal import Decimal
 import datetime
 import uuid
 from .settings import SystemSettings
+
+
+ELECTRICITY_ESCALATION_DAYS = 70
 
 
 class Tenant(models.Model):
@@ -36,6 +39,10 @@ class Tenant(models.Model):
     address_not_provided = models.BooleanField(default=False, verbose_name='Address: Not Provided')
     active     = models.BooleanField(default=True)
     due_days   = models.PositiveSmallIntegerField(default=5, help_text="Default due days after issue/signature date")
+    due_tolerance_days = models.PositiveSmallIntegerField(
+        'Due tolerance (calendar days)', default=50, validators=[MaxValueValidator(ELECTRICITY_ESCALATION_DAYS - 1)],
+        help_text='Flag a warning once a bill passes this many days overdue.',
+    )
 
     # GST Configuration (Tenant-specific)
     gst_applicable = models.BooleanField(default=True, help_text="Apply GST to this allottee's rent")

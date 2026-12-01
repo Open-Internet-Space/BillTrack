@@ -71,6 +71,40 @@ test("pending receipt stays visible in bills but is absent from upcoming due dat
   } finally { close(); }
 });
 
+test("Bills navigation below the table shares the same page and row size as above", async () => {
+  const bills = Array.from({ length: 13 }, (_, index) => ({
+    ...sampleBill, id: index + 1, invoice_no: `PAGE-${index + 1}`,
+  }));
+  const { container, close } = await signedInApp(url => url === '/api/bills/'
+    ? Promise.resolve({ ok: true, json: async () => bills }) : null);
+  try {
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Bills').click());
+    const top = container.querySelector('[aria-label="bills pagination"]');
+    const bottom = container.querySelector('[aria-label="bills pagination below results"]');
+    expect(bottom.previousElementSibling.querySelector('table')).not.toBeNull();
+    await act(async () => [...bottom.querySelectorAll('button')].find(button => button.textContent === 'Next').click());
+    expect(top.textContent).toContain('2/2');
+    expect(bottom.textContent).toContain('Showing 11-13 of 13 bills');
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(3);
+    await act(async () => choose(bottom.querySelector('select'), '15'));
+    expect(top.querySelector('select').value).toBe('15');
+    expect(top.textContent).toContain('1/1');
+  } finally { close(); }
+});
+
+test("the Bills penalty cell shows the overdue days and the collection alert", async () => {
+  const { container, close } = await signedInApp(url => url === '/api/bills/'
+    ? Promise.resolve({ ok: true, json: async () => [
+      { ...sampleBill, payment_days_overdue: 71, collection_alert: 'electricity_escalation' },
+    ] }) : null);
+  try {
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Bills').click());
+    const days = [...container.querySelectorAll('.bill-overdue-days')].find(node => node.textContent.includes('(71 days overdue)'));
+    expect(days.closest('td').textContent).toContain('₹ 5.00');
+    expect(days.closest('td').textContent).toContain('Electricity disconnection notice due');
+  } finally { close(); }
+});
+
 test("individual and selected-bill printing fetch authorized documents", async () => {
   const popup = { opener: window, closed: false, location: { replace: vi.fn() }, addEventListener: vi.fn(), close: vi.fn() };
   const open = vi.spyOn(window, "open").mockReturnValue(popup);

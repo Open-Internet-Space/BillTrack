@@ -15,7 +15,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from ..activity.api import AuditedViewSetMixin
+from ..activity.api import AuditedViewSetMixin, require_record_corrections
 from ..activity.context import operation
 from ..models import Allotment, AllotmentRequirement, Bill, EstateCharge, EstateChargePayment, Payment, SecurityMovement, SystemSettings, Tenant
 from .charges import charge_queryset
@@ -46,6 +46,14 @@ class SecurityReceiptAmountSerializer(serializers.Serializer):
     expected_amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
 
 
+class SecurityEvidenceSerializer(serializers.Serializer):
+    reference = serializers.CharField(max_length=250)
+    transaction_id = serializers.CharField(max_length=250, allow_blank=True)
+    reason = serializers.CharField(max_length=2000)
+    amount = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
+    effective_date = serializers.DateField()
+
+
 class SecurityMovementViewSet(AuditedViewSetMixin,mixins.CreateModelMixin,viewsets.ReadOnlyModelViewSet):
     queryset = SecurityMovement.objects.select_related('original_award__shop','original_award__tenant','recorded_by')
     serializer_class = SecurityMovementSerializer
@@ -73,6 +81,26 @@ class SecurityMovementViewSet(AuditedViewSetMixin,mixins.CreateModelMixin,viewse
 
     def get_deletion_plan(self):
         raise ValidationError('Security movements are retained financial history.')
+
+    @action(detail=True, methods=['patch'], url_path='correct-evidence')
+    def correct_evidence(self, request, pk=None):
+        if not request.user.is_superuser:
+            raise PermissionDenied('Only a superuser may correct security movement evidence.')
+        movement = self.get_object()
+        Allotment.objects.filter(pk=movement.original_award_id).update(actual_area=F('actual_area'))
+        movement.refresh_from_db()
+        values = SecurityEvidenceSerializer(data=request.data, partial=True)
+        values.is_valid(raise_exception=True)
+        fields = values.validated_data
+        if not fields:
+            raise ValidationError('Enter at least one field to correct.')
+        if movement.kind == 'applied' and fields.keys() & {'amount', 'effective_date'}:
+            raise ValidationError('Amounts and dates for applied security require a linked ledger adjustment.')
+        for field, value in fields.items():
+            setattr(movement, field, value)
+        movement._evidence_correction = True
+        movement.save(update_fields=fields.keys())
+        return Response(self.get_serializer(movement).data)
 
 
 def security_requirement_suggestion(root):
@@ -299,6 +327,24 @@ class SecurityAccountViewSet(AuditedViewSetMixin,viewsets.ReadOnlyModelViewSet):
     def get_deletion_plan(self):
         raise ValidationError('Security belongs to protected original award history.')
 
+    @action(detail=True, methods=['patch'], url_path='correct-refund-exception')
+    def correct_refund_exception(self, request, pk=None):
+        if not request.user.is_superuser:
+            raise PermissionDenied('Only a superuser may correct a refund exception.')
+        Allotment.objects.filter(pk=pk).update(actual_area=F('actual_area'))
+        root = self.get_object()
+        if root.refund_review_status != 'exception':
+            raise ValidationError('This award has no recorded refund exception.')
+        values = SecurityEvidenceSerializer(data=request.data, partial=True)
+        values.is_valid(raise_exception=True)
+        fields = values.validated_data
+        if fields.keys() != {'reference', 'reason'}:
+            raise ValidationError('Enter the approval reference and reason for the refund exception.')
+        root.refund_review_reference = fields['reference']
+        root.refund_review_reason = fields['reason']
+        root.save(update_fields=['refund_review_reference', 'refund_review_reason'])
+        return Response(security_summary(root))
+
     @action(detail=True,methods=['post'],url_path='decision-preview')
     def decision_preview(self,request,pk=None):
         if not request.user.is_superuser:
@@ -339,6 +385,8 @@ class SecurityAccountViewSet(AuditedViewSetMixin,viewsets.ReadOnlyModelViewSet):
         serializer = SecurityDecisionInput(data=payload['data'])
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        if data['action'] == 'requirement':
+            require_record_corrections()
         with operation(actor=request.user,source='api',reason=data['reason']):
             _,movement,receipt = prepare_security_decision(root,data,request.user,payload['operation'])
             if data['action'] in ('requirement','refund'):

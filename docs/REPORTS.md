@@ -2,6 +2,8 @@
 
 The Reports screen previews reviewed rows and selected columns, then exports DOCX, XLSX or PDF. Historical reports are reconstructed from current records, not an immutable edit log. Recheck the preview before sharing.
 
+In **Pending bills** and **Bills register**, a confirmed receipt shows its date in the **Receipt status** column, for example **Receipt Confirmed (05 Jan 2026)**. The date appears in previews and downloads when the receipt was confirmed by the report cutoff.
+
 The estate statement separates cash receipts, applied deposits and held security by shop and term. Unlinked historical bills appear as unassigned. Report cutoffs use recorded dates and current records.
 
 Bill references use the manually entered **Reference / dispatch no.** field. Missing references stay blank; system-generated invoice numbers are not substituted. Generate a new preview after changing a reference.

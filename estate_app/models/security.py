@@ -1,4 +1,4 @@
-"""Security receipts, audited amount corrections, and reviewed liability debits."""
+"""Security receipts, audited evidence corrections, and reviewed liability debits."""
 from decimal import Decimal
 import uuid
 
@@ -66,14 +66,27 @@ class SecurityMovement(models.Model):
                        and getattr(previous, field.attname) != getattr(self, field.attname)}
             if not changed:
                 return
-            if changed != {'amount'} or self.kind != 'received' or not getattr(self, '_receipt_amount_correction', False):
-                raise ValidationError('Security movements are immutable; use the audited receipt amount correction.')
-            if previous.amount != self._expected_receipt_amount:
+            editable = {'reference', 'transaction_id', 'reason'}
+            if self.kind != 'applied':
+                editable |= {'amount', 'effective_date'}
+            evidence_correction = getattr(self, '_evidence_correction', False) and changed <= editable
+            amount_correction = (changed == {'amount'} and self.kind == 'received'
+                                 and getattr(self, '_receipt_amount_correction', False))
+            if not (evidence_correction or amount_correction):
+                raise ValidationError('Use the audited security correction workflow.')
+            if amount_correction and previous.amount != self._expected_receipt_amount:
                 raise ValidationError('The receipt amount changed. Refresh the record before correcting it.')
-            history = list(self.original_award.security_movements.exclude(pk=self.pk)
-                           .values_list('effective_date', 'pk', 'kind', 'amount'))
-            history.append((self.effective_date, self.pk, self.kind, self.amount))
-            self.validate_balance_history(history)
+            if not self.reference.strip() or not self.reason.strip():
+                raise ValidationError('Record the actual payment or approval reference and evidence.')
+            if self.effective_date > timezone.localdate():
+                raise ValidationError('A security movement cannot be dated in the future.')
+            if changed & {'amount', 'effective_date'}:
+                if self.kind != 'received' and self.effective_date < self.original_award.letter_issued_on:
+                    raise ValidationError('A security debit cannot precede the original award letter.')
+                history = list(self.original_award.security_movements.exclude(pk=self.pk)
+                               .values_list('effective_date', 'pk', 'kind', 'amount'))
+                history.append((self.effective_date, self.pk, self.kind, self.amount))
+                self.validate_balance_history(history)
             return
         if not self.original_award_id or self.amount is None or not self.recorded_by_id:
             return

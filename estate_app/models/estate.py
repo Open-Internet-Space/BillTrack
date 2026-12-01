@@ -117,6 +117,8 @@ class Allotment(models.Model):
     termination_date = models.DateField(null=True, blank=True)
     termination_reference = models.CharField(max_length=250, blank=True)
     renewal_of = models.OneToOneField('self', on_delete=models.PROTECT, related_name='renewal', null=True, blank=True)
+    temporary_until = models.DateField('Temporary extension end date', null=True, blank=True)
+    regularised_on = models.DateField('Meeting approval date', null=True, blank=True)
     carry_forward_deposit = models.BooleanField('Carry forward existing security deposit', default=False)
     performance_reference = models.CharField(max_length=250, blank=True)
     approval_reference = models.CharField(max_length=250, blank=True)
@@ -241,6 +243,27 @@ class Allotment(models.Model):
         return len(self._lineage()) - 1
 
     @property
+    def awaiting_regularisation(self):
+        return self.temporary_until is not None and self.regularised_on is None
+
+    def validate_temporary_extension(self):
+        if self.temporary_until is None:
+            if self.regularised_on:
+                raise ValidationError({'regularised_on': 'Only a temporary extension can be regularised.'})
+            return
+        if not self.renewal_of_id:
+            raise ValidationError({'temporary_until': 'A temporary extension must follow an existing allotment term.'})
+        if self.start_date and self.temporary_until < self.start_date:
+            raise ValidationError({'temporary_until': 'The temporary end date cannot precede the start date.'})
+        if self.awaiting_regularisation and (self.temporary_until != self.end_date or self.approval_reference.strip()):
+            raise ValidationError({'temporary_until': 'Use the temporary end date and leave final approval blank until regularisation.'})
+        if self.regularised_on and self.end_date and self.end_date < self.temporary_until:
+            raise ValidationError({'end_date': 'The approved end date must include the authorised temporary period.'})
+        if self.regularised_on and (self.regularised_on > timezone.localdate() or
+                                    (self.letter_issued_on and self.regularised_on < self.letter_issued_on)):
+            raise ValidationError({'regularised_on': 'Enter the meeting approval date between the temporary order date and today.'})
+
+    @property
     def effective_end(self):
         return min(self.end_date, self.termination_date) if self.termination_date else self.end_date
 
@@ -248,7 +271,7 @@ class Allotment(models.Model):
     def possession_origin(self):
         term = self
         for previous in self._lineage()[1:]:
-            if term.possession_date or not term.approval_reference or previous.handover_date:
+            if term.possession_date or not (term.approval_reference or term.awaiting_regularisation) or previous.handover_date:
                 break
             if term.start_date - previous.effective_end != dt.timedelta(days=1):
                 break
@@ -309,6 +332,7 @@ class Allotment(models.Model):
     def clean(self):
         self.validate_document_dates()
         self.validate_rent_basis()
+        self.validate_temporary_extension()
         if not all([self.tenant_id, self.start_date, self.end_date, self.letter_issued_on]):
             return
         if self._state.adding and self.renewal_of_id and not self.shop_id:
@@ -336,6 +360,11 @@ class Allotment(models.Model):
             if origin is None or not max(self.start_date, origin.possession_date) <= self.handover_date <= timezone.localdate():
                 raise ValidationError({'handover_date': 'Handover requires recorded or continued possession in this term and cannot be in the future.'})
         existing = type(self).objects.filter(pk=self.pk).first() if self.pk else None
+        if self.regularised_on and not (existing and existing.temporary_until):
+            raise ValidationError({'regularised_on': 'Save the temporary extension before recording its regularisation.'})
+        if existing and ((bool(existing.temporary_until) != bool(self.temporary_until))
+                         or (existing.regularised_on and not self.regularised_on)):
+            raise ValidationError({'temporary_until': 'Keep the recorded temporary extension and its regularisation history.'})
         if self.carry_forward_deposit and not self.renewal_of_id:
             raise ValidationError({'carry_forward_deposit': 'Deposit carry-forward is available only on a renewal.'})
         if existing and existing.rent_basis != self.rent_basis and (
@@ -387,6 +416,8 @@ class Allotment(models.Model):
         if self.renewal_of_id:
             chain = self._lineage()
             previous = chain[1]
+            if previous.awaiting_regularisation:
+                raise ValidationError({'renewal_of': 'Regularise the preceding temporary extension before recording a further renewal.'})
             if self.carry_forward_deposit and not (existing and existing.carry_forward_deposit) and chain[-1].security_held <= 0:
                 raise ValidationError({'carry_forward_deposit': 'Record the actual deposit receipt under the original award before carrying forward a held balance.'})
             if self.rent_basis != previous.rent_basis:
@@ -397,9 +428,9 @@ class Allotment(models.Model):
                 raise ValidationError({'renewal_of': 'A renewal must retain its allotment register entry.'})
             if self.start_date <= previous.effective_end:
                 raise ValidationError({'start_date': 'A renewal must start after its preceding term ends.'})
-            if not self.performance_reference.strip() or not self.approval_reference.strip():
+            if not self.awaiting_regularisation and (not self.performance_reference.strip() or not self.approval_reference.strip()):
                 raise ValidationError({'approval_reference': 'Renewal requires satisfactory performance and approval references.'})
-            if previous.notice_governed and (existing is None or existing.renewal_of_id != self.renewal_of_id
+            if not self.awaiting_regularisation and previous.notice_governed and (existing is None or existing.awaiting_regularisation or existing.renewal_of_id != self.renewal_of_id
                                              or existing.approval_reference != self.approval_reference):
                 fee = previous.charges.filter(kind='extension_fee').first()
                 if fee is None or fee.balance_due > 0:
@@ -449,7 +480,7 @@ class Allotment(models.Model):
             result = super().save(*args, **kwargs)
             if created:
                 self.seed_requirements()
-            if self.renewal_of_id:
+            if self.renewal_of_id and not self.awaiting_regularisation:
                 fee = self.renewal_of.charges.filter(kind='extension_fee').first()
                 if fee and fee.renewal_term_id is None:
                     fee.renewal_term = self

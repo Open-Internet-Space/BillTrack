@@ -132,6 +132,31 @@ function DateExceptionDialog({ messages, reference, reason, onClose, onConfirm }
   </ModalOverlay>;
 }
 
+export function EditDateExceptionForm({ term, onClose, onSave }) {
+  const [reference, setReference] = useState(term.exception_reference || '');
+  const [reason, setReason] = useState(term.exception_reason || '');
+  const [justification, setJustification] = useState('');
+  const canSave = Boolean(reference.trim() && reason.trim() && justification.trim());
+  return <form className="estate-form" onSubmit={event => {
+    event.preventDefault();
+    if (canSave) onSave({
+      exception_reference: reference.trim(), exception_reason: reason.trim(), change_reason: justification.trim(),
+    });
+  }}>
+    <h2 id="modal-title">Edit date exception</h2>
+    <Field id="edit-exception-reference" label="Approved exception reference" value={reference} onChange={setReference} required maxLength={250} />
+    <label htmlFor="edit-exception-reason">Reason for the exception
+      <textarea id="edit-exception-reason" className="inp" rows={3} value={reason} required maxLength={2000}
+        onChange={event => setReason(event.target.value)} />
+    </label>
+    <label htmlFor="edit-exception-justification">Justification for this edit
+      <textarea id="edit-exception-justification" className="inp" rows={3} value={justification} required maxLength={2000}
+        onChange={event => setJustification(event.target.value)} />
+    </label>
+    <FormActions onClose={onClose} label="Save exception" disabled={!canSave} />
+  </form>;
+}
+
 function addCalendarDays(value, days) {
   if (!value) return null;
   const date = new Date(value + 'T00:00:00Z');
@@ -162,7 +187,7 @@ const essentialFields = ['award_reference', 'letter_issued_on', 'start_date', 'e
   'accepted_rate_amount', 'approved_rate_reference'];
 const areaFields = ['actual_area', 'measurement_reference'];
 const additionalFields = [
-  'source_notice', 'measurement_reference', 'approved_rate_reference', 'exception_reference', 'exception_reason',
+  'source_notice', 'measurement_reference', 'approved_rate_reference',
   'possession_date', 'possession_reference', 'termination_date', 'termination_reference',
   'handover_date', 'handover_reference', 'vacation_deadline', 'vacation_reference',
 ];
@@ -179,6 +204,7 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
       handover_date: '', handover_reference: '', termination_date: '', termination_reference: '',
       vacation_deadline: '', vacation_reference: '', exception_reference: '', exception_reason: '' } : {}) }));
   const [pendingException, setPendingException] = useState(null);
+  const [temporary, setTemporary] = useState(Boolean(term?.awaiting_regularisation));
   const [confirmedDates, setConfirmedDates] = useState(null);
   const [contractDirty, setContractDirty] = useState(false);
   const [amount, setAmount] = useState(draft?.fields?.accepted_rate_amount ?? '');
@@ -238,6 +264,10 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
     if (saveProgress) payload.in_progress = true;
     if (form.renewal_of) {
       Object.keys(documentDefaults).forEach(key => delete payload[key]);
+      if (temporary) {
+        payload.temporary_until = form.end_date;
+        payload.approval_reference = '';
+      }
     } else {
       for (const key of ['tender_finalised_on', 'offer_issued_on', 'offer_communicated_on', 'retail_commenced_on']) {
         payload[key] = payload[key] || null;
@@ -286,11 +316,18 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
       event.preventDefault();
       saveContract(false, event.currentTarget);
     }}>
-    {register || <h2 id="modal-title">{term ? 'Edit allotment / handover' : renewalOf ? 'Record approved renewal' : 'Record allotment'}</h2>}
+    {register || <h2 id="modal-title">{term ? 'Edit allotment / handover' : renewalOf ? 'Record renewal' : 'Record allotment'}</h2>}
     {contractEnabled && <div className="estate-form" onChangeCapture={() => setContractDirty(true)}>
     {canDraft && <button type="button" className="btn-ghost"
       onClick={() => setUnavailable(shownEssential)}>Mark all essential fields Not Available</button>}
-    {renewalOf && <p className="payment-guidance">Keep the previous term in history. Confirm the new letter, dates, performance and approval references.</p>}
+    {renewalOf && <label className="estate-checkbox"><input type="checkbox" checked={temporary} onChange={event => {
+      const checked = event.target.checked;
+      setTemporary(checked);
+      set('end_date')(checked ? '' : renewalDates(renewalOf).end_date);
+    }} /> Temporary extension pending meeting approval</label>}
+    {temporary && <p className="payment-guidance">Record the temporary order and last authorised day. Bills can be raised for this period. Record the meeting decision later from term history.</p>}
+    {renewalOf?.renewal_fee_settled === false && !temporary &&
+      <p className="payment-guidance">Settle the extension fee before recording a fully approved renewal.</p>}
     <div className="estate-form-grid">
       {!register && <label htmlFor="term-tenant">Allottee<select id="term-tenant" className="inp" required value={form.tenant} disabled={Boolean(form.renewal_of)} onChange={e => set('tenant')(e.target.value)}>
         <option value="">Choose an allottee</option>{availableTenants.map(item => <option key={item.id} value={item.id}>{allotteeLabel(item)}</option>)}</select></label>}
@@ -341,8 +378,8 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
         <h3 className="estate-wide">4. Final allotment order</h3>
       </>}
       <div className="estate-form-pair">
-        {input('letter_issued_on', form.renewal_of ? 'Extension order date' : 'Final allotment order date', { type: 'date', required: true })}
-        {input('award_reference', form.renewal_of ? 'Extension order reference' : 'Final allotment order reference', { required: true })}
+        {input('letter_issued_on', temporary ? 'Temporary extension order date' : form.renewal_of ? 'Extension order date' : 'Final allotment order date', { type: 'date', required: true })}
+        {input('award_reference', temporary ? 'Temporary extension order reference' : form.renewal_of ? 'Extension order reference' : 'Final allotment order reference', { required: true })}
       </div>
       <div className="estate-form-pair">
         {input('start_date', 'Term start date', { type: 'date', required: true })}
@@ -386,8 +423,8 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
         {input('approved_rate_reference', 'Accepted charge approval reference')}
       </div>}
       {calculated && <p className="form-feedback estate-wide">Full-month charge {formatCurrency(calculated)}</p>}
-      {form.renewal_of && input('performance_reference', 'Satisfactory performance reference', { required: true })}
-      {form.renewal_of && input('approval_reference', 'Renewal approval reference', { required: true })}
+      {form.renewal_of && !temporary && input('performance_reference', 'Satisfactory performance reference', { required: true })}
+      {form.renewal_of && !temporary && input('approval_reference', 'Renewal approval reference', { required: true })}
       {form.renewal_of && <div className="estate-wide">
         <label className="estate-checkbox"><input type="checkbox" checked={form.carry_forward_deposit}
           onChange={event => set('carry_forward_deposit')(event.target.checked)} /> Carry forward existing security deposit</label>
@@ -411,18 +448,21 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
         {input('vacation_deadline', 'Approved alternative vacation deadline', { type: 'date' })}
         {input('vacation_reference', 'Alternative deadline reference', { required: Boolean(form.vacation_deadline) })}
       </div>
+    </div>
+    </details>}
+    {(term || additionalDetails || form.exception_reference || form.exception_reason) && <div className="estate-form-grid">
       <div className="estate-wide">{input('exception_reference', 'Approved date / duration exception reference')}</div>
-      {(form.exception_reference || form.exception_reason) && <label className="estate-wide" htmlFor="term-exception-reason">Date exception reason
+      {(term || form.exception_reference || form.exception_reason) && <label className="estate-wide" htmlFor="term-exception-reason">Date exception reason
         <textarea id="term-exception-reason" className="inp" rows={3} maxLength={2000} value={form.exception_reason}
           onChange={event => set('exception_reason')(event.target.value)} />
       </label>}
-    </div>
-    </details>}
+    </div>}
     <label htmlFor="term-notes">Contract notes<textarea id="term-notes" className="inp" value={form.notes} onChange={e => set('notes')(e.target.value)} /></label>
     {term && !register && input('change_reason', 'Reason for this change', { required: true, maxLength: 2000 })}
     </div>}
     {canDraft && contractEnabled && <button type="button" className="btn-ghost" onClick={() => saveContract(true)}>Save progress</button>}
-    <FormActions onClose={onClose} label={register ? (tenant ? 'Save Allotment' : 'Add Allotment') : term ? 'Save allotment' : renewalOf ? 'Record renewal' : 'Record allotment'} />
+    <FormActions onClose={onClose} disabled={renewalOf?.renewal_fee_settled === false && !temporary}
+      label={register ? (tenant ? 'Save Allotment' : 'Add Allotment') : term ? 'Save allotment' : temporary ? 'Record temporary extension' : renewalOf ? 'Record renewal' : 'Record allotment'} />
   </form>
   {pendingException && <DateExceptionDialog messages={pendingException.messages} reference={form.exception_reference} reason={form.exception_reason}
     onClose={() => setPendingException(null)} onConfirm={evidence => {
@@ -431,6 +471,29 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
       setPendingException(null);
       submit({ ...pendingException.payload, ...evidence });
     }} />}</>;
+}
+
+export function RegulariseExtensionForm({ term, onClose, onSave }) {
+  const [form, setForm] = useState({
+    regularised_on: '', approval_reference: '', performance_reference: term.performance_reference || '',
+    end_date: term.end_date, change_reason: '',
+  });
+  const set = key => value => setForm(current => ({ ...current, [key]: value }));
+  return <form className="estate-form" onSubmit={event => {
+    event.preventDefault();
+    onSave(Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value.trim()])));
+  }}>
+    <h2 id="modal-title">Regularise temporary extension</h2>
+    <p>For terms with a required extension fee, settle it on the preceding term before saving the meeting approval.</p>
+    <div className="estate-form-grid">
+      <Field id="regularise-date" label="Meeting approval date" type="date" value={form.regularised_on} onChange={set('regularised_on')} required />
+      <Field id="regularise-approval" label="Meeting approval reference" value={form.approval_reference} onChange={set('approval_reference')} required maxLength={250} />
+      <Field id="regularise-performance" label="Satisfactory performance reference" value={form.performance_reference} onChange={set('performance_reference')} required maxLength={250} />
+      <Field id="regularise-end" label="Approved term end date" type="date" value={form.end_date} onChange={set('end_date')} required min={term.temporary_until} />
+    </div>
+    <Field id="regularise-reason" label="Justification for regularisation" value={form.change_reason} onChange={set('change_reason')} required maxLength={2000} />
+    <FormActions onClose={onClose} label="Save regularisation" />
+  </form>;
 }
 
 export function RequirementForm({ requirement, onSave, onClose }) {

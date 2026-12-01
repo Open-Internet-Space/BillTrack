@@ -7,7 +7,7 @@ import datetime
 import calendar
 import re
 from zoneinfo import ZoneInfo
-from .allottees import Tenant
+from .allottees import ELECTRICITY_ESCALATION_DAYS, Tenant
 
 
 class Bill(models.Model):
@@ -491,6 +491,16 @@ class Bill(models.Model):
     @property
     def payment_days_overdue(self):
         return max(0, (timezone.localdate() - self.due_date).days) if self.deadline_established and self.status != 'Paid' else 0
+
+    @property
+    def collection_alert(self):
+        overdue = self.payment_days_overdue
+        if overdue <= self.tenant.due_tolerance_days:
+            return ''
+        confirmation = self.confirmation_date
+        if not confirmation or confirmation > timezone.localdate() or not (self.balance_due or self.penalty):
+            return ''
+        return 'electricity_escalation' if overdue > ELECTRICITY_ESCALATION_DAYS else 'warning'
 
     @property
     def receipt_status(self):

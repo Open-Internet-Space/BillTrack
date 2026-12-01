@@ -41,6 +41,7 @@ class AllotmentSerializer(serializers.ModelSerializer):
     vacation_due_date = serializers.ReadOnlyField()
     status = serializers.ReadOnlyField()
     extension_number = serializers.ReadOnlyField()
+    awaiting_regularisation = serializers.BooleanField(read_only=True)
     original_award_id = serializers.SerializerMethodField()
     notice_governed = serializers.BooleanField(read_only=True)
     renewal_fee_settled = serializers.SerializerMethodField()
@@ -73,6 +74,8 @@ class AllotmentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'shop': 'Premises links are currently disabled.'})
         instance = self.instance
         renewal = attrs.get('renewal_of', instance.renewal_of if instance else None)
+        if instance and instance.regularised_on and attrs.get('temporary_until', instance.temporary_until) != instance.temporary_until:
+            raise serializers.ValidationError({'temporary_until': 'Retain the temporary period after regularisation.'})
         if renewal and instance is None:
             attrs.setdefault('rent_basis', renewal.rent_basis)
         voucher = attrs.get('deposit_voucher')
@@ -198,6 +201,7 @@ def allotment_queryset():
 
 
 class AllotmentViewSet(EstateViewSet):
+    correction_post_actions = ('link_extension',)
     queryset = allotment_queryset()
     serializer_class = AllotmentSerializer
     search_fields = ['tenant__allotment_description', 'tenant__name', 'award_reference', 'source_notice']
@@ -308,6 +312,8 @@ class EstateAttentionView(ListAPIView):
                             'rate_issue': 'A scheduled rent revision requires approval.'})
             successor = getattr(term, 'renewal', None)
             approved_successor = bool(successor and successor.approval_reference)
+            if term.awaiting_regularisation and not term.termination_date:
+                rows.append({**base, 'kind': 'temporary_extension_review'})
             if today <= term.effective_end <= cutoff:
                 rows.append({**base, 'kind': 'ending', 'renewal_approved': approved_successor})
             physical_successor = bool(successor and successor.start_date <= today and
@@ -315,7 +321,7 @@ class EstateAttentionView(ListAPIView):
                                       successor.possession_origin.pk != successor.pk)
             continued = physical_successor
             while successor:
-                if successor.approval_reference and successor.start_date <= today <= successor.effective_end:
+                if (successor.approval_reference or successor.awaiting_regularisation) and successor.start_date <= today <= successor.effective_end:
                     continued = True
                 successor = getattr(successor, 'renewal', None)
             if handover_enabled and term.effective_end < today and not continued and not term.handover_date:
@@ -328,9 +334,15 @@ class EstateAttentionView(ListAPIView):
                 rows.append({**base,'kind':'renewal_review','due_date':term.effective_end.isoformat()})
         from ..views.bills import bill_read_queryset
         for bill in bill_read_queryset():
+            alert = bill.collection_alert
+            if alert:
+                rows.append({'kind': f'collection_{alert}', 'bill': bill.pk, 'allotment': bill.allotment_id,
+                    'register_label': bill.tenant.display_name, 'tenant': bill.tenant_id, 'tenant_name': bill.tenant.name,
+                    'as_of': today.isoformat(), 'due_date': bill.due_date.isoformat(),
+                    'days_overdue': bill.payment_days_overdue})
             if bill.billing_category=='legacy':
                 kind='legacy_review'
-            elif bill.deadline_established and bill.due_date<today and (bill.balance_due or bill.penalty):
+            elif not alert and bill.deadline_established and bill.due_date<today and (bill.balance_due or bill.penalty):
                 kind='bill_due'
             else:
                 continue
@@ -375,9 +387,10 @@ class EstateAttentionView(ListAPIView):
         kind = request.query_params.get('kind')
         if kind:
             rows = [row for row in rows if row['kind'] == kind]
-        priority = {'expired_unvacated': 0, 'handover_unknown': 1, 'ending': 2, 'revision_due': 3, 'requirement': 4,
+        priority = {'collection_electricity_escalation': -2, 'collection_warning': -1,
+                    'expired_unvacated': 0, 'handover_unknown': 1, 'ending': 2, 'revision_due': 3, 'requirement': 4,
                     'charge_due': 5, 'deposit_due':6,'refund_review':7,'security_review':8,'availability_unknown':9,
-                    'vacation_overdue':1,'bill_due':5,'renewal_review':3,'legacy_review':10}
+                    'vacation_overdue':1,'bill_due':5,'renewal_review':3,'temporary_extension_review':2,'legacy_review':10}
         rows.sort(key=lambda row: (priority[row['kind']], row.get('due_date') or row.get('end_date') or '', row['register_label']))
         page = self.paginate_queryset(rows)
         return self.get_paginated_response(page)

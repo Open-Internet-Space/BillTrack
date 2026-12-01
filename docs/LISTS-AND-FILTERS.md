@@ -2,6 +2,8 @@
 
 Use search/date filters, row-size controls and pagination to find allottees, bills and payments. The Allottees list can sort by last billed month and open an allottee's bills. Refresh reloads the current section; errors retain a visible retry path.
 
+Where a list shows navigation above its results, the same controls also appear below the results when there is more than one page. Both sets share the row count, current page, and Rows selection.
+
 The Dashboard loads a compact summary and due items after sign-in. The Allotments, Bills and Payments registers fetch their records when opened. Use the section's **Refresh** button to check for changes from another session.
 
 ## Available controls

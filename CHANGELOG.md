@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.2.1 LTS — 1 December 2026
+
+- Added temporary extensions that can be billed pending a meeting decision. Regularise the same term after approval and settlement of the applicable fee.
+- Added per-allottee warning tolerance and overdue-day counts. Bills and the estate dashboard flag payment warnings and electricity disconnection notices.
+- Added the Admin corrections switch, direct exception editing, and audited corrections for security evidence.
+- Added 33 email placeholders and a picker for inserting resolved values into a generated draft.
+- Displayed confirmed receipt dates in report previews and downloads and added bottom navigation to multi-page lists.
+
+See the [release and upgrade guide](docs/RELEASE-v2.2.1.md). The pinned dependencies, including Django 5.2.19 LTS, carry forward.
+
 ## v2.2.0 LTS — 30 November 2026
 
 BillTrack's 2.2 maintenance line focuses on security and reliability fixes. See the [release and upgrade guide](docs/RELEASE-v2.2.0.md).

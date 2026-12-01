@@ -67,13 +67,15 @@ def validate_graph(objects):
             origin = term.possession_origin
             require(origin is not None and max(term.start_date, origin.possession_date) <= term.handover_date <= today,
                     'Handover requires recorded or continued possession in the term.')
+        term.validate_temporary_extension()
         if term.renewal_of_id:
             previous=term.renewal_of
             require(term.renewal_of_id not in successors,'A preceding term cannot have two renewals.')
             successors.add(term.renewal_of_id)
             require((term.shop_id,term.tenant_id)==(previous.shop_id,previous.tenant_id),'Renewal ownership differs from the preceding term.')
             require(term.rent_basis==previous.rent_basis,'A renewal retains the original charge basis.')
-            require(term.start_date>previous.effective_end and term.approval_reference.strip() and term.performance_reference.strip(),
+            require(not previous.awaiting_regularisation and term.start_date>previous.effective_end and (
+                    term.awaiting_regularisation or (term.approval_reference.strip() and term.performance_reference.strip())),
                     'Renewal needs nonoverlapping dates, approval and performance evidence.')
             maximum=yearly_end(term.start_date)
         else:
@@ -188,7 +190,7 @@ def validate_graph(objects):
         if charge.renewal_term_id:
             require(charge.kind=='extension_fee' and charge.renewal_term.renewal_of_id==charge.allotment_id,'Fee links to the wrong renewal.')
     for term in terms:
-        if term.renewal_of_id and term.renewal_of.notice_governed:
+        if term.renewal_of_id and term.renewal_of.notice_governed and not term.awaiting_regularisation:
             fee = next((charge for charge in charges.values() if charge.renewal_term_id == term.pk), None)
             require(fee is not None and fee.allotment_id == term.renewal_of_id and fee.kind == 'extension_fee'
                     and fee.net_amount == term.renewal_of.notice_extension_fee, 'A notice-governed renewal requires the matching linked extension fee.')

@@ -114,3 +114,11 @@ Tests use disposable file-backed SQLite and mocked mail. Run the suites, drift
 check, component-map check and `scripts/verify_activity_migrations.py`; add
 `--historical-root <isolated-compatible-checkout>` to exercise both actual chains
 and compare feature schemas. Generated databases/builds/reports stay outside Git.
+
+## Corrections and exception evidence
+
+In **Admin → System settings → Estate features**, **Allow corrections to saved records** defaults to on. Turn it off to block business record edits in the app and Admin. Existing records and their evidence remain visible. New records and ordinary ledger postings use their existing workflows. An administrator can re-enable corrections in System settings.
+
+Open the saved record to review its internal exception evidence. In **Allotments → View term history**, choose the term and click **Edit exception** beside **Approved date exception**. The editor opens with the saved approval reference and exception reason and asks for a separate justification for the edit. **Edit term** also includes these fields even when the optional creation fields are off. Activity History retains the original values, the corrected values, the actor and the written justification.
+
+Superusers can correct security receipt, refund and forfeiture dates, amounts and evidence without replacing the original recorder. Refund exception approval and reason can also be corrected from the security account. Review existing balances before changing a recorded amount or date. Applied security debits are linked to settlement receipts, so an independent change to their posted amount or date is blocked.

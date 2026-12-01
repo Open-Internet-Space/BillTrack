@@ -458,3 +458,62 @@ test('Compliance adds a requirement and edits or resolves its shortfall', async 
     expect(button('Flag non-compliance')).toBeDefined();
   } finally { close(); }
 });
+
+test('the displayed date exception opens a focused editor and saves only its evidence', async () => {
+  let term = { ...terms[0], exception_reference: 'Original approval', exception_reason: 'Original reason' };
+  const { container, close } = await signedInApp((url, options) => {
+    if (url.endsWith('/allotments/11/') && options?.method === 'PATCH') {
+      term = { ...term, ...JSON.parse(options.body) };
+      return reply(term);
+    }
+    if (url.includes('/allotments/')) return reply([term]);
+    return fixture(url);
+  });
+  try {
+    await act(async () => container.querySelector('[aria-label="Open allotment 11 for Test Allottee"]').click());
+    const detail = container.querySelector('[aria-label="Allotment details"]');
+    const action = button(detail, 'Edit exception');
+    expect(action).toBeDefined();
+    await act(async () => action.click());
+    const dialog = container.querySelector('dialog');
+    expect(dialog.querySelector('#edit-exception-reference').value).toBe('Original approval');
+    expect(dialog.querySelector('#edit-exception-reason').value).toBe('Original reason');
+    expect(button(dialog, 'Save exception').disabled).toBe(true);
+    await act(async () => {
+      fillInput(dialog.querySelector('#edit-exception-reference'), 'Corrected approval');
+      fillInput(dialog.querySelector('#edit-exception-reason'), 'Corrected reason');
+      fillInput(dialog.querySelector('#edit-exception-justification'), 'Checked the signed order');
+    });
+    await act(async () => button(dialog, 'Save exception').click());
+    const [, request] = global.fetch.mock.calls.find(([url, options]) => url.endsWith('/allotments/11/') && options?.method === 'PATCH');
+    expect(JSON.parse(request.body)).toEqual({ exception_reference: 'Corrected approval',
+      exception_reason: 'Corrected reason', change_reason: 'Checked the signed order' });
+    expect(container.querySelector('[aria-label="Allotment details"]').textContent).toContain('Corrected approval');
+  } finally { close(); }
+});
+
+test('a pending temporary extension can record meeting approval from term details', async () => {
+  const pending = { ...terms[0], temporary_until: '2026-06-30', awaiting_regularisation: true, renewal_of: 10 };
+  const { container, close } = await signedInApp((url, options) => {
+    if (url.endsWith('/allotments/11/') && options?.method === 'PATCH') return reply(pending);
+    if (url.includes('/allotments/')) return reply([pending]);
+    return fixture(url);
+  });
+  try {
+    await act(async () => container.querySelector('[aria-label="Open allotment 11 for Test Allottee"]').click());
+    const detail = container.querySelector('[aria-label="Allotment details"]');
+    expect(button(detail, 'Raise bill for term')).toBeDefined();
+    await act(async () => button(detail, 'Regularise extension').click());
+    const dialog = container.querySelector('dialog');
+    expect(dialog.querySelector('#regularise-end').value).toBe('2026-06-30');
+    await act(async () => {
+      for (const [id, value] of Object.entries({
+        date: '2026-06-01', approval: 'Meeting reference', performance: 'Review reference', reason: 'Meeting confirmed extension',
+      })) fillInput(dialog.querySelector(`#regularise-${id}`), value);
+    });
+    await act(async () => button(dialog, 'Save regularisation').click());
+    const [, request] = global.fetch.mock.calls.find(([url, options]) => url.endsWith('/allotments/11/') && options?.method === 'PATCH');
+    expect(JSON.parse(request.body)).toEqual({ regularised_on: '2026-06-01', approval_reference: 'Meeting reference',
+      performance_reference: 'Review reference', end_date: '2026-06-30', change_reason: 'Meeting confirmed extension' });
+  } finally { close(); }
+});

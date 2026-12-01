@@ -31,6 +31,16 @@ class ReportTests(TestCase):
         self.assertEqual(data['totals']['paid'], '30.00')
         self.assertEqual(data['totals']['balance'], '70.00')
 
+    def test_confirmed_receipt_date_appears_in_reports_and_exports_after_cutoff(self):
+        self.bill.issue_date = dt.date(2026, 1, 5)
+        self.bill.save()
+        label = 'Receipt Confirmed (05 Jan 2026)'
+        for kind in ('pending', 'bills'):
+            self.assertEqual(self.report(kind).json()['rows'][0]['receipt_status'], label)
+            self.assertEqual(self.report(kind, to='2026-01-04').json()['rows'][0]['receipt_status'], 'Pending Receipt')
+            export = self.report(kind, output='csv')
+            self.assertIn(label, export.content.decode('utf-8-sig'))
+
     def test_payments_use_payment_date_and_export_all_rows(self):
         data = self.report('payments', **{'from': '2026-02-01', 'to': '2026-02-28'}).json()
         self.assertEqual(data['count'], 1)

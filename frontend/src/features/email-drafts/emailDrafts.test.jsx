@@ -1,4 +1,4 @@
-import { act, signedInApp, fillInput, sampleBill } from "../../test-support/app";
+import { act, signedInApp, fillInput, choose, sampleBill } from "../../test-support/app";
 const generated={allottee_id:1,allottee_name:"Test Allottee",template_id:1,bill_ids:[1],to:"vendor@example.invalid",cc:"authority@example.invalid",subject:"Invoice details",body:"Prepared wording",calculated_at:"2026-11-10T08:00:00Z"};
 const button=(container,text)=>[...container.querySelectorAll("button")].find(b=>b.textContent===text);
 test('Prepare Gmail opens a compose link with the reviewed recipients and message', async () => {
@@ -25,6 +25,27 @@ function responses(url,options) {
  if(url.includes("/email-templates/"))return Promise.resolve({ok:true,json:async()=>[{id:1,name:"Invoice covering letter",subject:"Invoice for {allottee_name}",body:"Dear {allottee_name}, {bill_details}"}]});
  if(url.includes("/email-drafts/generate/"))return Promise.resolve({ok:true,json:async()=>generated});
 }
+test("the draft picker inserts saved values at the selection and keeps multiline details in the body", async () => {
+  const draft = { ...generated, insertions: [
+    { key: "billing_period", label: "Billing period", value: "November 2026", body_only: false },
+    { key: "payment_details", label: "Payment details", value: "First receipt\nSecond receipt", body_only: true },
+  ] };
+  const { container, close } = await signedInApp((url, options) => url.includes('/email-drafts/generate/')
+    ? Promise.resolve({ ok: true, json: async () => draft }) : responses(url, options));
+  try {
+    await act(async () => button(container, "Allotments").click());
+    await act(async () => button(container, "Prepare Gmail").click());
+    await act(async () => button(container, "Generate Draft").click());
+    const [target, placeholder] = container.querySelectorAll(".draft-editor select");
+    const body = container.querySelector("#draft-body");
+    body.setSelectionRange(0, "Prepared".length);
+    await act(async () => choose(placeholder, "payment_details"));
+    await act(async () => button(container, "Insert value").click());
+    expect(body.value).toBe("First receipt\nSecond receipt wording");
+    await act(async () => choose(target, "subject"));
+    expect([...placeholder.options].map(option => option.value)).toEqual(["", "billing_period"]);
+  } finally { close(); }
+});
 test("saved template merges into a temporary editable email with copy fallback",async()=>{
  const {container,close}=await signedInApp(responses);
  await act(async()=>button(container,"Allotments").click());

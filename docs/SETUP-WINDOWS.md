@@ -7,7 +7,7 @@ Choose a new folder on an available drive. Keep it separate from any live BillTr
 ## Install with the launcher
 
 1. Install Python **3.11 or 3.12**, a supported Node.js version with npm, and the PDF libraries. Open a new PowerShell window to pick up changes to your PATH. [Check prerequisites](#1-check-what-you-need)
-2. Download the **Source code (zip)** asset for BillTrack v2.2.0 LTS and extract it to a local folder. The folder that contains `manage.py` should also contain `install_billtrack.bat`. [BillTrack v2.2.0 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.0)
+2. Download the **Source code (zip)** asset for BillTrack v2.2.1 LTS and extract it to a local folder. The folder that contains `manage.py` should also contain `install_billtrack.bat`. [BillTrack v2.2.1 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.1)
 3. Double-click `install_billtrack.bat`, or run `.\install_billtrack.bat` from PowerShell to keep the output visible. Let the installation finish. Choose your own administrator login and password when prompted. Password characters are hidden while you type.
 4. Double-click `start_billtrack.bat`, leave its window open, and open <http://127.0.0.1:8000/>. Sign in and check the dashboard and Django Admin at <http://127.0.0.1:8000/admin/>. Read `logs\server.log` if startup fails. Press **Ctrl+C** in the server window to stop it.
 
@@ -31,7 +31,7 @@ Each command should print a version. If a command is not recognised, install the
 
 ## 2. Open the correct folder
 
-Download the source ZIP for BillTrack v2.2.0 LTS, or clone the repository and check out that tag in a new folder. Open the folder in File Explorer, right-click an empty area and choose **Open in Terminal**. Use a PowerShell tab. [BillTrack v2.2.0 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.0)
+Download the source ZIP for BillTrack v2.2.1 LTS, or clone the repository and check out that tag in a new folder. Open the folder in File Explorer, right-click an empty area and choose **Open in Terminal**. Use a PowerShell tab. [BillTrack v2.2.1 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.1)
 
 Run:
 

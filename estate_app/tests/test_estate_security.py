@@ -192,6 +192,27 @@ class SecurityApiTests(TestCase):
         self.api.force_authenticate(self.boss)
         return result
 
+    def test_receipt_evidence_corrections_preserve_attribution_and_audit_values(self):
+        from estate_app.models import ActivityEntry, SystemSettings
+
+        receipt = self.receive().data
+        url = f"/api/security-movements/{receipt['id']}/correct-evidence/"
+        evidence = {'reference': 'Corrected voucher', 'transaction_id': 'TX-200',
+                    'reason': 'Voucher and bank statement match', 'amount': '1200.00',
+                    'effective_date': '2026-11-02', 'change_reason': 'Verified original voucher'}
+        result = self.api.patch(url, evidence, format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data['reference'], evidence['reference'])
+        self.assertEqual(result.data['recorded_by'], self.staff.pk)
+        self.assertEqual(result.data['amount'], '1200.00')
+        audit = ActivityEntry.objects.get(record_type='estate_app.securitymovement', reason=evidence['change_reason'])
+        self.assertEqual(audit.before['reference'], receipt['reference'])
+        self.assertEqual(audit.after['transaction_id'], evidence['transaction_id'])
+        settings = SystemSettings.get_settings()
+        settings.record_corrections_enabled = False
+        settings.save()
+        self.assertEqual(self.api.patch(url, evidence, format='json').status_code, 403)
+
     def test_received_deposit_is_shown_against_suggested_requirement_until_reviewed(self):
         from estate_app.models import RentRevision
 

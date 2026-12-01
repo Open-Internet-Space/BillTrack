@@ -272,3 +272,34 @@ test.each([false, true])('allotment Delete previews the server action and refres
     else expect(action()).toBeNull();
   } finally { close(); confirm.mockRestore(); reason.mockRestore(); }
 });
+
+test("bottom Allotments pagination stays in sync and returns focus to the results", async () => {
+  const tenants = Array.from({ length: 22 }, (_, index) => ({
+    ...sampleTenant, id: index + 1, name: `Allottee ${String(index + 1).padStart(2, "0")}`,
+  }));
+  const { container, close } = await signedInApp(url => url === '/api/tenants/'
+    ? Promise.resolve({ ok: true, json: async () => tenants }) : null);
+  const button = (parent, text) => [...parent.querySelectorAll('button')].find(node => node.textContent === text);
+  try {
+    await act(async () => button(container, 'Allotments').click());
+    const top = container.querySelector('[aria-label="allotments pagination"]');
+    const bottom = container.querySelector('[aria-label="Allotments pagination below table"]');
+    const table = container.querySelector('[aria-label="Scrollable records"]');
+    expect(bottom.previousElementSibling).toBe(table);
+    expect(button(bottom, 'Prev').disabled).toBe(true);
+    act(() => button(bottom, 'Next').click());
+    for (const pager of [top, bottom]) {
+      expect(pager.textContent).toContain('Showing 11-20 of 22 allotments');
+    }
+    expect(table.querySelector('tbody tr').textContent).toContain('Allottee 11');
+    expect(document.activeElement).toBe(table);
+    act(() => button(top, 'Next').click());
+    expect(button(bottom, 'Next').disabled).toBe(true);
+    act(() => choose(bottom.querySelector('select'), '15'));
+    expect(top.querySelector('select').value).toBe('15');
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(15);
+    act(() => choose(bottom.querySelector('select'), '25'));
+    expect(container.querySelector('[aria-label="Allotments pagination below table"]')).toBeNull();
+    expect(top.textContent).toContain('Showing 1-22 of 22 allotments');
+  } finally { close(); }
+});

@@ -1,4 +1,4 @@
-import { formatCurrency, formatDate } from "../../shared/format.js";
+import { collectionAlertLabel, formatCurrency, formatDate } from "../../shared/format.js";
 import { StatusBadge } from "../../shared/Badges.jsx";
 
 function ExtensionFeeRow({ row, openDemand, openCharge, setModal }) {
@@ -68,22 +68,33 @@ export function BillTable({ user, allSelected, toggleAllBills, canSelectAll, pag
                     <button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }}
                       onClick={() => setModal({ type: "billReceipts", data: b })}>Payment receipts</button>
                   </div>
+                  {(b.rate_exception_reference || b.rent_override_reason) && <details style={{ marginTop: 6 }}>
+                    <summary>Exception evidence</summary>
+                    {b.rate_exception_reference && <div>Approved rate exception · {b.rate_exception_reference}</div>}
+                    {b.rent_override_reason && <div>{b.rent_override_reason}</div>}
+                  </details>}
                 </td>
                 <td style={{ padding: "10px 14px" }}>{(b.tenant_display_name || b.tenant_name)}</td>
                 <td style={{ padding: "10px 14px", fontFamily: "'JetBrains Mono',monospace", fontSize: 13 }}>{b.month_name} {b.year}</td>
                 <td style={{ padding: "10px 14px", fontFamily: "'JetBrains Mono',monospace", fontSize: 13 }}>{formatCurrency(b.total_amount)}</td>
                 <td style={{ padding: "10px 14px", fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: "#22c55e" }}>{formatCurrency(b.amount_paid)}</td>
-                <td style={{ padding: "10px 14px", fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: "#f59e0b" }}>{formatCurrency(b.penalty)}</td>
+                <td style={{ padding: "10px 14px", fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: "#f59e0b" }}>
+                  {formatCurrency(b.penalty)}
+                  {b.payment_days_overdue > 0 && <small className="bill-overdue-days"> ({b.payment_days_overdue} {b.payment_days_overdue === 1 ? "day" : "days"} overdue)</small>}
+                  {collectionAlertLabel[b.collection_alert] && <small className="bill-overdue-days">{collectionAlertLabel[b.collection_alert]}</small>}
+                </td>
                 <td style={{ padding: "10px 14px", fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: "#22c55e" }}>{formatCurrency(b.penalty_paid)}</td>
                 <td style={{ padding: "10px 14px", fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: b.balance_due > 0 ? "#f59e0b" : "#8b949e" }}>{formatCurrency(b.balance_due)}</td>
                 <td style={{ padding: "10px 14px" }}><StatusBadge status={b.status} /><div style={{ marginTop: 6, fontSize: 12, color: "#8b949e" }}>{b.receipt_status || (b.issue_date ? "Receipt Confirmed" : "Pending Receipt")}</div></td>
                 <td style={{ padding: "10px 14px", display: "flex", gap: 6, flexWrap: "wrap" }}>
 
                   <button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => openInvoice(b.id)}>Invoice</button>
-                  {user?.is_superuser && b.billing_policy==='legacy_receipt' && b.billing_category!=='other' &&
+                  {user?.record_corrections_enabled !== false && user?.is_superuser && b.billing_policy==='legacy_receipt' && b.billing_category!=='other' &&
                     <a className="btn-ghost" href={`/admin/estate_app/bill/${b.id}/legacy-review/`}>Review historical bill</a>}
-                  <button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => setModal({ type: "editBill", data: b })}>Edit</button>
-                  <button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => setModal({ type: "updateDispatch", data: b })}>{b.billing_policy === 'notices_368_369' ? 'Record email dispatch' : 'Confirm Receipt / Update Dispatch'}</button>
+                  {user?.record_corrections_enabled !== false && <>
+                    <button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => setModal({ type: "editBill", data: b })}>Edit</button>
+                    <button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 11 }} onClick={() => setModal({ type: "updateDispatch", data: b })}>{b.billing_policy === 'notices_368_369' ? 'Record email dispatch' : 'Confirm Receipt / Update Dispatch'}</button>
+                  </>}
 
 
                   {b.status !== "Paid" && !b.is_draft && (

@@ -18,13 +18,14 @@ class UserSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
     premises_enabled = serializers.SerializerMethodField()
     allotment_details_enabled = serializers.SerializerMethodField()
+    record_corrections_enabled = serializers.SerializerMethodField()
     bill_email_copy_enabled = serializers.SerializerMethodField()
     estate_rules = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ['id', 'username', 'first_name', 'last_name', 'email', 'role', 'is_superuser', 'premises_enabled',
-                  'allotment_details_enabled', 'bill_email_copy_enabled', 'estate_rules']
+                  'allotment_details_enabled', 'record_corrections_enabled', 'bill_email_copy_enabled', 'estate_rules']
         read_only_fields = ['is_superuser']
 
     def get_estate_rules(self, obj):
@@ -38,6 +39,9 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_allotment_details_enabled(self, obj):
         return SystemSettings.feature_enabled('allotment_details_enabled')
+
+    def get_record_corrections_enabled(self, obj):
+        return SystemSettings.feature_enabled('record_corrections_enabled')
 
     def get_role(self, obj):
         try:
@@ -68,7 +72,7 @@ class TenantSerializer(serializers.ModelSerializer):
         fields = ['id', 'uuid', 'name', 'allotment_description', 'display_name', 'type', 'contact', 'contact_not_provided',
                   'email', 'email_not_provided', 'gstin', 'gstin_not_provided',
                   'address', 'address_not_provided', 'active',
-                  'due_days', 'penalty_type', 'custom_penalty_rate', 'custom_penalty_lumpsum',
+                  'due_days', 'due_tolerance_days', 'penalty_type', 'custom_penalty_rate', 'custom_penalty_lumpsum',
                   'custom_penalty_frequency',
                   'created_at', 'updated_at', 'last_billed_month', 'contract_draft', 'has_term_history']
         read_only_fields = ['id', 'uuid', 'created_at', 'updated_at', 'contract_draft']
@@ -172,6 +176,7 @@ class BillSerializer(serializers.ModelSerializer):
     deadline_established = serializers.BooleanField(read_only=True)
     is_draft = serializers.BooleanField(read_only=True)
     payment_days_overdue = serializers.IntegerField(read_only=True)
+    collection_alert = serializers.CharField(read_only=True)
     # Month name (helper for display)
     month_name = serializers.SerializerMethodField()
 
@@ -194,7 +199,7 @@ class BillSerializer(serializers.ModelSerializer):
             'full_month_rent', 'billing_start_snapshot', 'holiday_start_date', 'holiday_end_date', 'holiday_closed_days', 'holiday_waiver',
             'gst_on_rent', 'cgst_on_rent', 'sgst_on_rent', 'igst_on_rent', 'rent_with_gst',
             'total_amount', 'dispatch_ref_no', 'issue_date', 'due_date', 'status', 'receipt_status',
-            'deadline_established', 'is_draft', 'payment_days_overdue', 'payment_window_days',
+            'deadline_established', 'is_draft', 'payment_days_overdue', 'collection_alert', 'payment_window_days',
             'amount_paid', 'penalty_paid', 'balance_due', 'previous_balance', 'previous_penalty',
             'penalty', 'total_payable', 'days_overdue', 'penalty_start_date', 'penalty_calculation',
             'notes', 'created_by', 'created_by_name', 'created_at', 'updated_at',

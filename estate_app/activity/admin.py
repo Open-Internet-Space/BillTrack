@@ -31,6 +31,14 @@ class CorrectionAdminMixin:
     delete_confirmation_template = 'admin/activity_delete.html'
     delete_selected_confirmation_template = 'admin/activity_delete.html'
 
+    def has_change_permission(self, request, obj=None):
+        if not super().has_change_permission(request, obj):
+            return False
+        if self.model._meta.app_label != 'estate_app' or self.model._meta.model_name == 'systemsettings':
+            return True
+        from ..models import SystemSettings
+        return SystemSettings.feature_enabled('record_corrections_enabled')
+
     def changeform_view(self, request, object_id=None, form_url='', extra_context=None):
         if request.method == 'POST':
             apply_reason(request.POST.get('change_reason', '').strip() or 'Create record in Admin')

@@ -20,16 +20,16 @@ Explore BillTrack's dashboard layouts, bulk entry, billing, deposit corrections,
 
 ## Releases
 
-- **Current stable and LTS release** is BillTrack v2.2.0. It includes Windows and Linux installers, offline bundles, bulk billing and utilities, compliance tracking, and the patched Brotli pin. [Download v2.2.0 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.0)
-- **Previous stable releases** are [v2.1.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0) and [v2.0.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.0.0).
+- **Current stable and LTS release** is BillTrack v2.2.1. It adds temporary extensions, overdue warnings, audited corrections, more email placeholders, and bottom pagination. Windows, Linux and offline installation remain supported. [Download v2.2.1 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.1)
+- **Previous stable releases** include [v2.2.0 LTS](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.2.0), [v2.1.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.1.0), and [v2.0.0](https://github.com/Open-Internet-Space/BillTrack/releases/tag/v2.0.0).
 
-Use the release guide to check migration compatibility and verify an upgrade. The staff guides cover [Compliance](docs/ESTATE-WORKFLOW.md#compliance-in-the-frontend) and the [full Windows recovery archive](docs/BACKUP-RESTORE.md#full-setup-backup-on-windows). [v2.2.0 LTS release and upgrade guide](docs/RELEASE-v2.2.0.md)
+Use the release guide to check migration compatibility and verify an upgrade. The staff guides cover [Compliance](docs/ESTATE-WORKFLOW.md#compliance-in-the-frontend) and the [full Windows recovery archive](docs/BACKUP-RESTORE.md#full-setup-backup-on-windows). [v2.2.1 LTS release and upgrade guide](docs/RELEASE-v2.2.1.md)
 
 ## Deployment scope
 
 BillTrack is intended for local or access-controlled private installations. Keep databases, private configuration, uploads, exports and backups with the installation.
 
-BillTrack v2.2.0 pins **Django 5.2.19 LTS**. Install from the selected release’s requirements file and keep its exact pins. **Do not upgrade Django independently.** Move to a newer Django pin through a tested BillTrack update. [Security policy](SECURITY.md)
+BillTrack v2.2.1 pins **Django 5.2.19 LTS**. Install from the selected release’s requirements file and keep its exact pins. **Do not upgrade Django independently.** Move to a newer Django pin through a tested BillTrack update. [Security policy](SECURITY.md)
 
 ## Which folder is for what?
 

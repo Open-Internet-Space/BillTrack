@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import API from '../../api';
 import FilterBar, { matchesSearch } from '../../Filters';
-import Pagination, { usePagination } from '../../Pagination';
+import Pagination, { BottomPagination, usePagination } from '../../Pagination';
 import RefreshButton from '../../RefreshButton';
 import { formatCurrency, formatDate } from '../../shared/format';
 import { EstateCharges } from './EstateCharges';
@@ -10,7 +10,7 @@ import { EstateSecurity } from './EstateSecurity';
 const termLabel = { current: 'Current', future: 'Future', expired: 'Expired', terminated: 'Terminated' };
 const State = ({ value, children }) => <span className="estate-state" data-state={value}>{children || value}</span>;
 
-function RentSchedule({ term, rates, setModal }) {
+function RentSchedule({ term, rates, setModal, correctionsEnabled }) {
   const options = { type: 'estateRate', originalAward: term.original_award_id || term.id,
     flat: term.rent_basis === 'flat', notice: term.notice_governed };
   return <section aria-label="Rent schedule">
@@ -20,8 +20,10 @@ function RentSchedule({ term, rates, setModal }) {
     </div>
     {rates.length ? <ul className="estate-history">{rates.map(rate => <li key={rate.id}>
       <span>{formatDate(rate.effective_date)} · ₹{rate.rate}{options.flat ? ' per month' : ' per sq ft'}
-        {rate.approval_reference && ` · ${rate.approval_reference}`}</span>
-      <button className="btn-ghost" onClick={() => setModal({ ...options, data: rate })}>Correct rate evidence</button>
+        {rate.approval_reference && ` · ${rate.approval_reference}`}
+        {rate.exception_reference && <small>Approved rate exception · {rate.exception_reference}</small>}
+        {rate.exception_reference && rate.reason && <small>{rate.reason}</small>}</span>
+      {correctionsEnabled !== false && <button className="btn-ghost" onClick={() => setModal({ ...options, data: rate })}>Correct rate evidence</button>}
     </li>)}</ul> : <p>No rent rate recorded.</p>}
   </section>;
 }
@@ -91,7 +93,8 @@ export function EstatePage({ context, revision, setModal, onOpenBills, onBack, u
             {pagination.pageRows.map(row => <tr key={row.id} className="row-hover">
               <td>{row.register_label || row.tenant_name}</td><td>{row.award_reference}</td>
               <td>{formatDate(row.start_date)} — {formatDate(row.effective_end || row.end_date)}</td>
-              <td><State value={row.status}>{termLabel[row.status]}</State><small>{row.extension_number ? `Extension ${row.extension_number}` : 'Original award'}</small></td>
+              <td><State value={row.status}>{termLabel[row.status]}</State>
+                <small>{row.awaiting_regularisation ? 'Temporary extension · pending approval' : row.extension_number ? `Extension ${row.extension_number}` : 'Original award'}</small></td>
               <td>{formatCurrency(row.total_due)}</td>
               <td><div className="estate-actions">
                 <button className="btn-ghost" onClick={() => setSelection({ allotment: row.id })}>Details</button>
@@ -105,18 +108,34 @@ export function EstatePage({ context, revision, setModal, onOpenBills, onBack, u
             {!rows.length && <tr><td colSpan={6}>{filters.search || filters.status !== 'all' ? 'No records match these filters.' : 'No terms recorded yet.'}</td></tr>}
           </tbody></table>
         </div>
+        <BottomPagination pagination={pagination} label="terms" />
         {selectedTerm && <section className="estate-detail" aria-label="Allotment details">
           <div className="estate-toolbar"><h2>{selectedTerm.register_label || selectedTerm.tenant_name} · {selectedTerm.award_reference}</h2>
-            <div className="estate-actions"><button className="btn-ghost" onClick={() => setModal({ type: 'estateTerm', data: selectedTerm })}>{user?.allotment_details_enabled ? 'Edit term / handover' : 'Edit term'}</button>
+            <div className="estate-actions">{user?.record_corrections_enabled !== false && <button className="btn-ghost" onClick={() => setModal({ type: 'estateTerm', data: selectedTerm })}>{user?.allotment_details_enabled ? 'Edit term / handover' : 'Edit term'}</button>}
               <button className="btn-ghost" onClick={() => onOpenBills({ tenant: selectedTerm.tenant, allotment: selectedTerm.id, registerLabel: selectedTerm.register_label || selectedTerm.tenant_name })}>View term bills</button>
               <button className="btn-ghost" onClick={() => setModal({ type: 'addBill', tenant: selectedTerm.tenant, allotment: selectedTerm.id })}>Raise bill for term</button>
-              <button className="btn-primary" disabled={selectedTerm.renewal_fee_settled===false || selectedTerm.extension_number >= 2 || state.terms.some(term => term.renewal_of === selectedTerm.id)} onClick={() => setModal({ type: 'estateTerm', renewalOf: selectedTerm })}>Record renewal</button></div></div>
+              {selectedTerm.awaiting_regularisation ?
+                user?.record_corrections_enabled !== false && <button className="btn-primary"
+                  onClick={() => setModal({ type: 'regulariseExtension', data: selectedTerm })}>Regularise extension</button> :
+                <button className="btn-primary" disabled={selectedTerm.extension_number >= 2 || state.terms.some(term => term.renewal_of === selectedTerm.id)}
+                  onClick={() => setModal({ type: 'estateTerm', renewalOf: selectedTerm })}>Record renewal</button>}</div></div>
           <dl className="estate-facts">
             {selectedTerm.premises_label && <div><dt>Premises</dt><dd>{selectedTerm.premises_label}</dd></div>}
             <div><dt>Allottee</dt><dd>{selectedTerm.tenant_name}</dd></div><div><dt>Source notice</dt><dd>{selectedTerm.source_notice || '—'}</dd></div>
             <div><dt>Contract dates</dt><dd>{formatDate(selectedTerm.start_date)} — {formatDate(selectedTerm.end_date)}</dd></div>
-            {selectedTerm.exception_reference && <div><dt>Approved date exception</dt><dd>{selectedTerm.exception_reference}
-              {selectedTerm.exception_reason && <><br />{selectedTerm.exception_reason}</>}</dd></div>}
+            {selectedTerm.temporary_until && <div><dt>Temporary extension</dt><dd>
+              Authorised through {formatDate(selectedTerm.temporary_until)}<br />
+              {selectedTerm.awaiting_regularisation ? 'Pending meeting approval' : `Regularised on ${formatDate(selectedTerm.regularised_on)}`}
+            </dd></div>}
+            {(selectedTerm.exception_reference || selectedTerm.exception_reason) && <div><dt>Approved date exception</dt>
+              <dd>{selectedTerm.exception_reference || 'Reference not recorded'}
+                {selectedTerm.exception_reason && <><br />{selectedTerm.exception_reason}</>}
+                {user?.record_corrections_enabled !== false && <div className="estate-actions">
+                  <button className="btn-ghost" onClick={() => setModal({ type: 'editDateException', data: selectedTerm })}>Edit exception</button>
+                </div>}
+              </dd></div>}
+            {selectedTerm.vacation_reference && <div><dt>Approved alternative vacation deadline</dt>
+              <dd>{formatDate(selectedTerm.vacation_deadline)} · {selectedTerm.vacation_reference}</dd></div>}
             {selectedTerm.rent_basis === 'flat' ? <div><dt>Monthly charge basis</dt><dd>Flat monthly charge</dd></div>
               : <div><dt>Actual allotted area</dt><dd>{selectedTerm.actual_area} sq ft · {selectedTerm.measurement_reference}</dd></div>}
             {user?.allotment_details_enabled && <>
@@ -125,7 +144,7 @@ export function EstatePage({ context, revision, setModal, onOpenBills, onBack, u
             </>}
             <div><dt>Approval / performance</dt><dd>{selectedTerm.approval_reference || 'Not recorded'} · {selectedTerm.performance_reference || 'Not recorded'}</dd></div>
           </dl>
-          <RentSchedule term={selectedTerm} rates={rates} setModal={setModal} />
+          <RentSchedule term={selectedTerm} rates={rates} setModal={setModal} correctionsEnabled={user?.record_corrections_enabled} />
           <EstateCharges term={selectedTerm} revision={revision} setModal={setModal} user={user} initialCharge={selection.charge}
             showToast={showToast} onDelete={onDeleteCharge} deleting={deleting} />
           <EstateSecurity originalAward={originalAward} term={selectedTerm} chain={state.terms.filter(term=>(term.original_award_id||term.id)===originalAward)} revision={revision} setModal={setModal} user={user} />
@@ -136,8 +155,8 @@ export function EstatePage({ context, revision, setModal, onOpenBills, onBack, u
             <span>{item.kind_label || item.kind} · {item.status.replaceAll('_', ' ')} · Due {item.action_due_date ? formatDate(item.action_due_date) : item.kind === 'food' ? 'before food sales' : '—'}</span>
             {item.unresolved_issue && <p>{item.unresolved_issue}</p>}
             <div className="row-actions">
-              <button className="btn-ghost" onClick={() => setModal({ type: 'estateRequirement', data: item })}>Update evidence</button>
-              {(item.applicable || item.unresolved_issue) && <button className="btn-ghost" onClick={() => setModal({ type: 'requirementAction', data: item })}>
+              {user?.record_corrections_enabled !== false && <button className="btn-ghost" onClick={() => setModal({ type: 'estateRequirement', data: item })}>Update evidence</button>}
+              {user?.record_corrections_enabled !== false && (item.applicable || item.unresolved_issue) && <button className="btn-ghost" onClick={() => setModal({ type: 'requirementAction', data: item })}>
                 {item.unresolved_issue ? 'Edit shortfall' : 'Flag non-compliance'}
               </button>}
             </div></li>)}</ul> : <p>No conditions recorded on this term. Review the original award for renewal evidence.</p>}

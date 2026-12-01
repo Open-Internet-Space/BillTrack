@@ -194,7 +194,8 @@ def build_report(filters):
                   'period': f'{bill.year:04d}-{bill.month:02d}',
                   'receipt_status': ('Draft' if not bill.raised_date or bill.raised_date > end else
                     'Email Dispatch Confirmed' if confirmed else 'Pending Email Dispatch')
-                    if bill.billing_policy == 'notices_368_369' else 'Receipt Confirmed' if confirmed else 'Pending Receipt',
+                    if bill.billing_policy == 'notices_368_369' else
+                    f'Receipt Confirmed ({bill.issue_date:%d %b %Y})' if confirmed else 'Pending Receipt',
                   'due_date': bill.due_date.isoformat() if bill.due_date and (confirmed or
                     (bill.billing_policy == 'notices_368_369' and bill.raised_date and bill.raised_date <= end)) else '', 'status': status}
         if kind == 'payments':

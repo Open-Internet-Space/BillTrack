@@ -34,6 +34,8 @@ export function EmailDrafts({ context, tenants, onDirty, onBusy }) {
   const [billReload, setBillReload] = useState(0);
   const [billError, setBillError] = useState("");
   const [loadingBills, setLoadingBills] = useState(false);
+  const [insertionTarget, setInsertionTarget] = useState("body");
+  const [insertionKey, setInsertionKey] = useState("");
   const selectionLoaded = useRef(false);
   const selectedTemplate = templates.find(item => String(item.id) === String(template));
 
@@ -97,6 +99,26 @@ export function EmailDrafts({ context, tenants, onDirty, onBusy }) {
     }
   };
   const change = (field, value) => { setDraft(previous => ({ ...previous, [field]: value })); setDirty(true); };
+  const insertions = (draft?.insertions || []).filter(item => insertionTarget === "body" || !item.body_only);
+  const chosenInsertion = insertions.find(item => item.key === insertionKey);
+  const insertValue = () => {
+    const field = document.getElementById(`draft-${insertionTarget}`);
+    if (!field || !chosenInsertion || needsGeneration) return;
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const value = field.value.slice(0, start) + chosenInsertion.value + field.value.slice(end);
+    if (value.length > field.maxLength) {
+      setNotice("This field is too long. Shorten the current text or insert into the body.");
+      return;
+    }
+    change(insertionTarget, value);
+    setNotice(`Inserted ${chosenInsertion.label}.`);
+    requestAnimationFrame(() => {
+      field.focus();
+      const cursor = start + chosenInsertion.value.length;
+      field.setSelectionRange(cursor, cursor);
+    });
+  };
   const changeSelection = ids => { setSelected(ids); if (draft) { setDirty(true); setNeedsGeneration(true); } };
   const missing = selected.filter(id => !bills.some(bill => bill.id === id));
   const gmailUrl = draft && !needsGeneration && !busy && draft.to.trim() ? gmailComposeUrl(draft) : "";
@@ -137,6 +159,17 @@ export function EmailDrafts({ context, tenants, onDirty, onBusy }) {
             target="_blank" rel="noopener noreferrer">Open in Gmail</a>
           <p>{bodyTooLong ? "Use Copy Body and paste the message in Gmail, then attach the signed bill." : "Attach the signed bill in Gmail before sending."}</p>
         </>}
+        {draft.insertions?.length > 0 && <fieldset className="draft-options" disabled={needsGeneration}>
+          <legend>Insert saved details</legend>
+          <label>Insert into<select className="inp" value={insertionTarget} onChange={event => {
+            setInsertionTarget(event.target.value); setInsertionKey("");
+          }}><option value="body">Body</option><option value="subject">Subject</option></select></label>
+          <label>Placeholder<select className="inp" value={chosenInsertion?.key || ""} onChange={event => setInsertionKey(event.target.value)}>
+            <option value="">Choose a placeholder</option>
+            {insertions.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+          </select></label>
+          <button className="btn-ghost" type="button" onClick={insertValue} disabled={!chosenInsertion}>Insert value</button>
+        </fieldset>}
         {[["to", "To"], ["cc", "CC"], ["bcc", "BCC"], ["subject", "Subject"], ["body", "Body"]].map(([field, label]) => <div className="draft-email-field" key={field}>
           <div className="draft-field-heading"><label htmlFor={`draft-${field}`}>{label}</label><button type="button" className="btn-ghost" disabled={needsGeneration} onClick={() => copy(field, label)}>Copy {label}</button></div>
           {field === "body" ? <textarea id={`draft-${field}`} className="inp" rows={18} maxLength={100000} value={draft[field]} onChange={event => change(field, event.target.value)} /> : <input id={`draft-${field}`} className="inp" type="text" maxLength={field === "subject" ? 240 : 2000} value={draft[field] || ""} onChange={event => change(field, event.target.value)} />}

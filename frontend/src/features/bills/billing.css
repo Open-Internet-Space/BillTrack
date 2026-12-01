@@ -6,6 +6,7 @@
 .bill-preview th, .bill-preview td { padding: 10px 6px; text-align: left; border-bottom: 1px solid #30363d; }
 .bill-preview th { color: #a5adb8; font-size: 11px; }
 .bill-preview-evidence { color: #a5adb8; font-size: 12px; overflow-wrap: anywhere; }
+.bill-overdue-days { display: block; margin-top: 4px; }
 @media (max-width: 600px) {
   .bill-form-grid, .bill-electric-row { grid-template-columns: minmax(0, 1fr); }
   .bill-electric-heading { display: none; }

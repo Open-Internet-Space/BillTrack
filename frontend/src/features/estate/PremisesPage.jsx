@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import API from '../../api';
 import FilterBar, { matchesSearch } from '../../Filters';
-import Pagination, { usePagination } from '../../Pagination';
+import Pagination, { BottomPagination, usePagination } from '../../Pagination';
 import RefreshButton from '../../RefreshButton';
 
 const availability = { occupied: 'Occupied', vacant: 'Vacant', unknown: 'Availability unknown' };
@@ -51,7 +51,8 @@ export function PremisesPage({ revision, onBack, onDelete, deleting, setModal, s
         <div className="card table-scroll estate-table" role="region" aria-label="Premises records" tabIndex={0}>
           <table><thead><tr><th>Premises</th><th>Location</th><th>Physical availability</th><th>Actions</th></tr></thead>
             <tbody>{pagination.pageRows.map(row => <tr key={row.id} className="row-hover">
-              <td><strong>{row.code}</strong><small>{row.name}</small></td><td>{row.location || '—'}</td>
+              <td><strong>{row.code}</strong><small>{row.name}</small>
+                {row.hours_exception_reference && <small>Approved hours exception · {row.hours_exception_reference}</small>}</td><td>{row.location || '—'}</td>
               <td><span className="estate-state" data-state={row.occupancy_status}>{availability[row.occupancy_status]}</span>
                 {!row.active && <small>Retired</small>}</td>
               <td><div className="estate-actions">
@@ -62,6 +63,7 @@ export function PremisesPage({ revision, onBack, onDelete, deleting, setModal, s
             {!rows.length && <tr><td colSpan={4}>No premises found.</td></tr>}</tbody>
           </table>
         </div>
+        <BottomPagination pagination={pagination} label="premises" />
       </>}
   </div>;
 }

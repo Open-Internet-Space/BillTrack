@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from ..activity.api import CORRECTIONS_DISABLED
 from ..activity.context import operation
 from ..models import ActivityEntry, Allotment, Bill, RentRevision, SystemSettings
 
@@ -60,7 +61,8 @@ def review_state(bill):
         return f'{amount:.2f}'
     accrued = bill.accrued_penalty(timezone.localdate())
     return {'invoice': bill.invoice_no, 'period': f'{bill.year}-{bill.month:02}',
-            'allottee': str(bill.tenant), 'award': str(bill.allotment) if bill.allotment_id else None,
+            'allottee': str(bill.tenant),
+            'award': f'{bill.allotment.award_reference} · {bill.allotment}' if bill.allotment_id else None,
             'allotment_id': bill.allotment_id, 'policy': bill.get_billing_policy_display(),
             'receipt_date': bill.issue_date, 'raised_date': bill.raised_date, 'due_date': bill.due_date,
             'dispatch_time': bill.email_dispatched_at, 'dispatch_sender': str(bill.dispatch_sender or ''),
@@ -133,6 +135,8 @@ def legacy_preview(bill, raw, user):
 def legacy_confirm(pk, confirmation, user, source):
     if not user.is_superuser:
         raise PermissionDenied
+    if not SystemSettings.feature_enabled('record_corrections_enabled'):
+        raise PermissionDenied(CORRECTIONS_DISABLED)
     try:
         token = signing.loads(confirmation, salt='estate-legacy-review', max_age=600)
     except (signing.BadSignature, TypeError, ValueError):
@@ -159,6 +163,7 @@ def legacy_confirm(pk, confirmation, user, source):
         if token['data']['action'] == 'convert':
             bill.update_status()
     return {'already_applied': False}
+
 
 def bulk_link_preview(raw, user):
     if not user.is_superuser:
@@ -187,6 +192,8 @@ def bulk_link_preview(raw, user):
 
 @transaction.atomic
 def bulk_link_confirm(confirmation, user):
+    if not SystemSettings.feature_enabled('record_corrections_enabled'):
+        raise PermissionDenied(CORRECTIONS_DISABLED)
     if not user.is_superuser:
         raise PermissionDenied
     try:

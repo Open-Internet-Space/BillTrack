@@ -4,7 +4,7 @@ import { ChargeDecisionForm, ChargePaymentForm } from './EstateCharges';
 import API from '../../api';
 
 const reply = data => Promise.resolve({ok:true,json:async()=>data});
-const term = {id:1,shop:1,shop_code:'A101',tenant:1,tenant_name:'Tester',award_reference:'Award',notice_governed:true,extension_number:0,renewal_fee_settled:false};
+const term = {id:1,shop:1,shop_code:'A101',tenant:1,tenant_name:'Tester',award_reference:'Award',end_date:'2026-12-31',notice_governed:true,extension_number:0,renewal_fee_settled:false};
 const button = (container, text) => [...container.querySelectorAll('button')].find(node=>node.textContent.trim()===text);
 const fixture = (url, options) => url.includes('/allotments/') ? reply([term]) : url.includes('/shops/') ? reply([{id:1,code:'A101',name:'Shop',active:true}]) : url.includes('/estate-charges/') ? reply(options.method==='POST'?{id:2}:[]) : null;
 
@@ -14,7 +14,15 @@ test('renewal waits for its fee and assessment requires explicit tax evidence', 
     await act(async()=>button(container,'Allotments').click());
     await act(async()=>button(container,'View term history').click());
     await act(async()=>button(container,'Details').click());
-    expect(button(container,'Record renewal').disabled).toBe(true);
+    await act(async()=>button(container,'Record renewal').click());
+    const renewal = container.querySelector('dialog');
+    expect(button(renewal,'Record renewal').disabled).toBe(true);
+    const toggle = [...renewal.querySelectorAll('label')].find(label => label.textContent.includes('Temporary extension pending'));
+    await act(async()=>toggle.querySelector('input').click());
+    expect(button(renewal,'Record temporary extension').disabled).toBe(false);
+    expect(renewal.querySelector('#term-approval_reference')).toBeNull();
+    expect(renewal.querySelector('#term-end_date').value).toBe('');
+    await act(async()=>button(renewal,'Cancel').click());
     await act(async()=>button(container,'Assess extension fee').click());
     expect(container.querySelector('#charge-net').value).toBe('1000');
     expect(container.querySelector('#charge-tax').value).toBe('');

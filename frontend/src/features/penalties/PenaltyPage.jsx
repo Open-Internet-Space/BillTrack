@@ -1,5 +1,5 @@
 import { Fragment, useState, useEffect } from "react";
-import Pagination, { usePagination } from "../../Pagination";
+import Pagination, { BottomPagination, usePagination } from "../../Pagination";
 import FilterBar from "../../Filters";
 import RefreshButton from "../../RefreshButton";
 import { formatCurrency } from "../../shared/format.js";
@@ -82,6 +82,7 @@ export function PenaltyPage({ bills, tenants, refresh, refreshing }) {
           </tbody>
         </table>
       </div>
+      <BottomPagination pagination={pagination} label="allottees" />
     </div>
   );
 }

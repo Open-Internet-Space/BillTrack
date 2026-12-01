@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import Pagination, { usePagination } from "../../Pagination";
+import Pagination, { BottomPagination, usePagination } from "../../Pagination";
 import FilterBar, { matchesSearch, withinDates } from "../../Filters";
 import RefreshButton from "../../RefreshButton";
 import { AdjustmentBill } from "./AdjustmentBill.jsx";
@@ -53,6 +53,7 @@ export function PaymentAdjustments({ payments, bills, refresh, refreshing, onEdi
         const bill = billsById.get(billId);
         return <AdjustmentBill key={billId} bill={bill} splits={splits} allSplits={groups.get(billId)} resetKey={filters} onEditReceipt={onEditReceipt} />;
       }) : <div className="card" style={{ color: "#8b949e" }}>No matching payments for this allottee.</div>)}
+      {vendor && <BottomPagination pagination={pagination} label="bills" />}
     </div>
   );
 }

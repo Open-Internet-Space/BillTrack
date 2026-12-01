@@ -147,6 +147,7 @@ def prepare_charge_decision(charge,data,actor,operation_id):
 
 
 class EstateChargeViewSet(AuditedViewSetMixin,viewsets.ModelViewSet):
+    correction_post_actions = ('apply_decision',)
     queryset=EstateCharge.objects.all()
     serializer_class=EstateChargeSerializer
     permission_classes=[IsAuthenticated]

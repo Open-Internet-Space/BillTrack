@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import Pagination, { usePagination } from "../../Pagination";
+import Pagination, { BottomPagination, usePagination } from "../../Pagination";
 import { matchesSearch, withinDates } from "../../Filters";
 import RefreshButton from "../../RefreshButton";
 import { formatCurrency, formatDate } from "../../shared/format.js";
@@ -86,6 +86,7 @@ export function Payments({ payments, refresh, refreshing, onEditReceipt }) {
           </tbody>
         </table>
       </div>
+      <BottomPagination pagination={pagination} label="payments" />
     </div>
   );
 }

@@ -57,4 +57,4 @@ class EmailDraftViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        return Response(generate(data.get('allottee_id'), data['bill_ids'], data['template_id']))
+        return Response(generate(data.get('allottee_id'), data['bill_ids'], data['template_id'], include_insertions=True))

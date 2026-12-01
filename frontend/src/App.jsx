@@ -27,8 +27,8 @@ import { PremisesPage } from "./features/estate/PremisesPage.jsx";
 import { CompliancePage } from "./features/estate/CompliancePage";
 import { EstateAttention } from "./features/estate/EstateAttention.jsx";
 import { ChargeForm, ChargePaymentForm, ChargeDecisionForm } from './features/estate/EstateCharges';
-import { SecurityReceiptCorrectionForm, SecurityReceiptForm, SecurityDecisionForm } from './features/estate/EstateSecurity';
-import { ShopForm, AllotmentForm, RequirementActionForm, RequirementForm, RentRevisionForm } from "./features/estate/EstateForms.jsx";
+import { SecurityEvidenceCorrectionForm, SecurityReceiptCorrectionForm, SecurityReceiptForm, SecurityDecisionForm } from './features/estate/EstateSecurity';
+import { ShopForm, AllotmentForm, EditDateExceptionForm, RegulariseExtensionForm, RequirementActionForm, RequirementForm, RentRevisionForm } from "./features/estate/EstateForms.jsx";
 import "./features/estate/estate.css";
 
 const initialNavigation = { entries: [{ page: "dashboard", context: null }], index: 0 };
@@ -271,6 +271,7 @@ export default function App() {
 
       {/* Main */}
       <main ref={mainRef} tabIndex={-1} className="app-main" aria-busy={page !== "knowledge" && blockingLoad} style={{ flex: 1, padding: 28 }}>
+        {user.record_corrections_enabled === false && <p className="payment-guidance" role="status">Corrections to saved records are turned off in System settings.</p>}
         {sessionExpired && <div role="alert" className="error-message"><p>Your sign-in has expired. Sign in again to continue. Unsaved form entries remain available until you leave the form.</p><button type="button" className="btn-ghost" onClick={beginSignIn}>Sign in again</button></div>}
         {page === "knowledge" && <Suspense fallback={<p role="status" className="card">Loading Knowledge Base…</p>}>
           <KnowledgeBase />
@@ -324,6 +325,13 @@ export default function App() {
               await API.patch(`/security-movements/${receiptId}/correct-amount/`,data);
               refreshData();showToast('Deposited amount corrected');
             })} />}
+          {modal.type === 'securityEvidenceCorrection' && <SecurityEvidenceCorrectionForm movement={modal.movement} account={modal.account}
+            onClose={closeModal} onSave={data=>saveModal(async()=>{
+              const endpoint = modal.movement
+                ? `/security-movements/${modal.movement.id}/correct-evidence/`
+                : `/estate-security/${modal.account.id}/correct-refund-exception/`;
+              await API.patch(endpoint,data);refreshData();showToast('Security evidence corrected');
+            })} />}
           {modal.type === 'securityDecision' && <SecurityDecisionForm account={modal.account} action={modal.action} chain={modal.chain} onClose={closeModal} onSave={data=>saveModal(async()=>{
             await API.post(`/estate-security/${modal.account.id}/apply-decision/`,data);refreshData();showToast('Reviewed security decision recorded');
           })} />}
@@ -342,9 +350,17 @@ export default function App() {
             refreshData(); showToast('Premises saved');
           })} />}
           {modal.type === 'estateTerm' && <AllotmentForm term={modal.data} renewalOf={modal.renewalOf} tenant={modal.tenant} tenants={tenants}
-            premisesEnabled={user.premises_enabled} additionalDetails={user.allotment_details_enabled} estateRules={user.estate_rules} onClose={closeModal} onSave={data => saveModal(async () => {
+            premisesEnabled={user.premises_enabled} additionalDetails={user.allotment_details_enabled || Boolean(modal.data)} estateRules={user.estate_rules} onClose={closeModal} onSave={data => saveModal(async () => {
             if (modal.data) await API.patch(`/allotments/${modal.data.id}/`, data); else await API.post('/allotments/', data);
             refreshData(); showToast('Allotment saved');
+          })} />}
+          {modal.type === 'regulariseExtension' && <RegulariseExtensionForm term={modal.data} onClose={closeModal} onSave={data => saveModal(async () => {
+            await API.patch(`/allotments/${modal.data.id}/`, data);
+            refreshData(); showToast('Temporary extension regularised');
+          })} />}
+          {modal.type === 'editDateException' && <EditDateExceptionForm term={modal.data} onClose={closeModal} onSave={data => saveModal(async () => {
+            await API.patch(`/allotments/${modal.data.id}/`, data);
+            refreshData(); showToast('Date exception saved');
           })} />}
           {modal.type === 'requirementAction' && <RequirementActionForm requirement={modal.data} term={modal.term}
             onClose={closeModal} onSave={data => saveModal(async () => {

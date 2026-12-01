@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import API from '../../api';
 import Pagination, { usePagination } from '../../Pagination';
-import { formatDate } from '../../shared/format';
+import { collectionAlertLabel, formatDate } from '../../shared/format';
 
 export const attentionLabel = {
   ending: 'Allotment ending', expired_unvacated: 'Expired — handover pending',
@@ -9,7 +9,9 @@ export const attentionLabel = {
   revision_due: 'Review accepted rate / annual revision',
   charge_due: 'One-off charge overdue',
   vacation_overdue: 'Vacation deadline passed', bill_due: 'Bill balance overdue',
+  collection_warning: collectionAlertLabel.warning, collection_electricity_escalation: collectionAlertLabel.electricity_escalation,
   renewal_review: 'Review extension and fee', legacy_review: 'Review historical bill assignment',
+  temporary_extension_review: 'Temporary extension pending meeting approval',
   deposit_due: 'Security deposit overdue', refund_review: 'Security refund review overdue',
   security_review: 'Record reviewed security requirement',
   availability_unknown: 'Confirm premises availability',
@@ -43,7 +45,7 @@ export function EstateAttention({ onOpen, onOpenBills, refreshKey, premisesEnabl
             : row.kind === 'availability_unknown' ? onOpen({ premises: true, premisesId: row.shop })
               : onOpen({ allotment: row.allotment, ...(row.charge ? {charge:row.charge} : {}) })}>
           <span><strong>{row.register_label || row.tenant_name}</strong><small>{attentionLabel[row.kind] || row.kind}{row.requirement_kind ? ` · ${row.requirement_label || row.requirement_kind}` : ''}</small></span>
-          <span>{formatDate(row.due_date || row.end_date)}{row.renewal_approved && <small>Renewal approved</small>}</span>
+          <span>{formatDate(row.due_date || row.end_date)}{row.days_overdue > 0 && <small>{row.days_overdue} days overdue</small>}{row.renewal_approved && <small>Renewal approved</small>}</span>
         </button>) : <p className="estate-inset">No estate actions are currently listed.</p>}
       </div><div className="estate-pagination"><Pagination pagination={pagination} label="estate actions" /></div></>}
   </section>;

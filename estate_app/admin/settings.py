@@ -32,7 +32,7 @@ class SystemSettingsAdmin(CorrectionAdminMixin, PaginationAdminMixin, admin.Mode
     readonly_fields = ['logo_preview', 'updated_at', 'updated_by']
     formfield_overrides = {models.ImageField: {'widget': forms.FileInput}}
     fieldsets = [
-        ('Estate features', {'fields': ['premises_enabled', 'allotment_details_enabled', 'new_signups_enabled', 'bill_email_enabled', 'bill_email_copy_enabled']}),
+        ('Estate features', {'fields': ['premises_enabled', 'allotment_details_enabled', 'record_corrections_enabled', 'new_signups_enabled', 'bill_email_enabled', 'bill_email_copy_enabled']}),
         ('Allotment and estate rules', {'fields': [
             'institute_wait_days', 'institute_billing_cutoff_day', 'offer_deposit_days',
             'post_order_deposit_days', 'security_refund_review_months',

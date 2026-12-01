@@ -127,6 +127,27 @@ class EmailDraftTests(TestCase):
         self.assertEqual(list(Bill.objects.values()),before)
         self.assertFalse(Payment.objects.exists());self.assertFalse(ReminderDelivery.objects.exists())
 
+    def test_financial_placeholders_use_selected_bills_and_visible_values(self):
+        from estate_app.models import EmailTemplate, Payment
+
+        self.tenant.contact = '1234567890'
+        self.tenant.contact_not_provided = True
+        self.tenant.save()
+        Payment.objects.create(bill=self.bill, amount=40, payment_date=datetime.date(2026, 1, 2))
+        Bill.objects.create(tenant=self.tenant, month=2, year=2026, rent=200)
+        template = EmailTemplate.objects.create(
+            name='Statement', subject='Statement for {billing_period}',
+            body='{billed_total} | {cash_received_total} | {principal_due_total}\n{penalty_calculation}',
+        )
+        response = self.generate(template_id=template.pk)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['subject'], 'Statement for January 2026')
+        self.assertIn('INR 100.00 | INR 40.00 | INR 60.00', response.data['body'])
+        insertions = {item['key']: item for item in response.data['insertions']}
+        self.assertNotIn('allottee_contact', insertions)
+        self.assertTrue(insertions['payment_details']['body_only'])
+        self.assertIn('Principal INR 40.00', insertions['payment_details']['value'])
+
     def test_generation_metadata_and_no_store(self):
         self.assertEqual(self.api.options('/api/email-drafts/generate/').status_code,200)
         self.assertIn('no-store',self.generate()['Cache-Control'])

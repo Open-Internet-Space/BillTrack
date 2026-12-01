@@ -111,6 +111,7 @@ def validate_data(data):
             fields.setdefault('email_draft_cc', '')
         if label == 'estate_app.tenant':
             fields.setdefault('contract_draft', {})
+            fields.setdefault('due_tolerance_days', 50)
         if label == 'estate_app.systemsettings':
             from ..models.settings import TERM_RULE_DEFAULTS
             for rule, default in {**TERM_RULE_DEFAULTS, 'expiry_alert_days': 90, 'legacy_payment_days': 5}.items():
@@ -118,7 +119,7 @@ def validate_data(data):
             fields.setdefault('email_draft_bcc', '')
             fields.setdefault('premises_enabled', False)
             fields.setdefault('allotment_details_enabled', False)
-            for flag in ('new_signups_enabled', 'bill_email_enabled', 'bill_email_copy_enabled'):
+            for flag in ('record_corrections_enabled', 'new_signups_enabled', 'bill_email_enabled', 'bill_email_copy_enabled'):
                 fields.setdefault(flag, True)
         if label == 'estate_app.allotment':
             fields.setdefault('estate_rule_snapshot', {})
@@ -127,6 +128,8 @@ def validate_data(data):
             fields.setdefault('security_timing', '')
             fields.setdefault('security_offer_date', None)
             fields.setdefault('exception_reason', '')
+            fields.setdefault('temporary_until', None)
+            fields.setdefault('regularised_on', None)
         if label == 'estate_app.bill':
             fields.setdefault('billing_start_snapshot', None)
             fields.setdefault('legacy_payment_days_snapshot', 5)

@@ -63,6 +63,50 @@ class EstateChargeTests(TestCase):
             measurement_reference='Retained measurement',renewal_of=self.term,
             performance_reference='Satisfactory performance review',approval_reference='Extension approval REF-1')
 
+    def test_temporary_extension_bills_before_fee_and_regularises_in_place(self):
+        user = User.objects.create_user('extension-officer')
+        api = APIClient()
+        api.force_authenticate(user)
+        terms_url = '/api/allotments/'
+        created = api.post(terms_url, dict(
+            renewal_of=self.term.pk, tenant=self.term.tenant_id, award_reference='Temporary extension authority',
+            letter_issued_on='2026-11-10', start_date='2027-01-01', end_date='2027-01-31',
+            temporary_until='2027-01-31', actual_area='150', measurement_reference='Recorded area',
+        ), format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertTrue(created.data['awaiting_regularisation'])
+        term_id = created.data['id']
+        attention = api.get('/api/estate/attention/', {'kind': 'temporary_extension_review'})
+        self.assertEqual(attention.status_code, 200, attention.data)
+        self.assertIn(term_id, [row['allotment'] for row in attention.data['results']])
+        url = f'{terms_url}{term_id}/'
+        bill = api.post('/api/bills/', dict(
+            tenant=self.term.tenant_id, allotment=term_id, year=2027, month=1, full_month_rent='1500',
+            rent_override_reason='Approved temporary billing amount',
+        ), format='json')
+        self.assertEqual(bill.status_code, 201, bill.data)
+        outside_term = api.post('/api/bills/', dict(
+            tenant=self.term.tenant_id, allotment=term_id, year=2027, month=2, full_month_rent='1500',
+            rent_override_reason='Approved temporary billing amount',
+        ), format='json')
+        self.assertEqual(outside_term.status_code, 400, outside_term.data)
+        decision = dict(regularised_on='2026-11-13', end_date='2027-12-31',
+                        approval_reference='Meeting decision', performance_reference='Recorded performance review',
+                        change_reason='Ratified in meeting')
+        blocked = api.patch(url, decision, format='json')
+        self.assertEqual(blocked.status_code, 400, blocked.data)
+        self.assertIn('extension fee', str(blocked.data['approval_reference']))
+        fee = settle_extension_fee(self.term)
+        regularised = api.patch(url, decision, format='json')
+        self.assertEqual(regularised.status_code, 200, regularised.data)
+        self.assertFalse(regularised.data['awaiting_regularisation'])
+        self.assertEqual(regularised.data['temporary_until'], '2027-01-31')
+        self.assertEqual(Bill.objects.get(pk=bill.data['id']).allotment_id, term_id)
+        fee.refresh_from_db()
+        self.assertEqual(fee.renewal_term_id, term_id)
+        self.assertTrue(ActivityEntry.objects.filter(record_type='estate_app.allotment',
+                        record_id=str(term_id), reason=decision['change_reason']).exists())
+
     def test_assessments_need_explicit_tax_authority_and_valid_dates(self):
         for changes in [dict(tax_amount=None),dict(tax_amount=Decimal('-1')),dict(net_amount=Decimal('-1')),
                         dict(authority_reference=''),dict(description=''),dict(assessed_on=dt.date(2026,11,14)),

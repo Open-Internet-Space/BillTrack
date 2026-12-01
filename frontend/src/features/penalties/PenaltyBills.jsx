@@ -1,5 +1,5 @@
 import { Fragment, useState, useEffect } from "react";
-import Pagination, { usePagination } from "../../Pagination";
+import Pagination, { BottomPagination, usePagination } from "../../Pagination";
 import { matchesSearch, withinDates } from "../../Filters";
 import { formatCurrency, formatDate } from "../../shared/format.js";
 
@@ -31,5 +31,6 @@ export function PenaltyBills({ bills, period }) {
       <td style={{ padding: "9px 10px", fontWeight: 700 }}>{formatCurrency(Number(bill.balance_due || 0) + Number(bill.penalty || 0))}</td>
       <td style={{ padding: "9px 10px" }}><button className="btn-ghost" onClick={() => setExpandedBill(expandedBill === bill.id ? null : bill.id)}>{expandedBill === bill.id ? "Hide" : "Calculation"}</button></td>
     </tr>{expandedBill === bill.id && <tr><td colSpan={8} style={{ padding: "9px 10px", color: "#8b949e" }}>Internal calculation: {bill.penalty_calculation?.formula} = {formatCurrency(bill.penalty_calculation?.result || 0)}; balance {formatCurrency(bill.penalty_calculation?.principal || 0)}, {bill.penalty_calculation?.days} days from {bill.penalty_calculation?.start_date}.</td></tr>}</Fragment>)}</tbody></table>
+    <BottomPagination pagination={pagination} label="bills" />
   </>;
 }

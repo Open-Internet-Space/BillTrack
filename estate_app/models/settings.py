@@ -39,6 +39,9 @@ class SystemSettings(models.Model):
     allotment_details_enabled = models.BooleanField('Show additional allotment details', default=False,
         help_text='Show notice, measurement, charge approval and possession or handover fields on allotment forms.')
 
+    record_corrections_enabled = models.BooleanField('Allow corrections to saved records', default=True,
+        help_text='Allow authorized staff to correct saved business records and exception evidence with a written reason.')
+
     new_signups_enabled = models.BooleanField('New signups', default=True)
     bill_email_enabled = models.BooleanField('Bills email communication', default=True,
         help_text='Allow BillTrack to send bill reminder emails.')

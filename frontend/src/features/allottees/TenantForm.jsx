@@ -36,6 +36,7 @@ export function TenantForm({ tenant, premisesEnabled, additionalDetails, estateR
     address: tenant?.address || "",
     address_not_provided: tenant?.address_not_provided || false,
     due_days: tenant?.due_days || 5,
+    due_tolerance_days: tenant?.due_tolerance_days ?? 50,
     penalty_type: tenant?.penalty_type || "system",
     custom_penalty_rate: tenant?.custom_penalty_rate || "",
     custom_penalty_lumpsum: tenant?.custom_penalty_lumpsum || "",
@@ -91,6 +92,10 @@ export function TenantForm({ tenant, premisesEnabled, additionalDetails, estateR
         {optionalField("gstin", "GSTIN", notProvided => <input id="tenant-gstin" className="inp" maxLength={15} disabled={notProvided} value={form.gstin} onChange={e => set("gstin", e.target.value.toUpperCase())} />)}
         <details><summary>Billing settings</summary><div style={{ display: "grid", gap: 14 }}>
         <div><label htmlFor="tenantform-due-days-from-issue">Payment Period After Confirmed Receipt</label><input id="tenantform-due-days-from-issue" className="inp" readOnly value="5 calendar days" /></div>
+        <div><label htmlFor="tenantform-due-tolerance">Due tolerance (calendar days)</label>
+          <input id="tenantform-due-tolerance" className="inp" type="number" required min="0" max="69" value={form.due_tolerance_days}
+            onChange={e => set("due_tolerance_days", e.target.value)} />
+          <p className="form-feedback">A warning is due after this many days overdue.</p></div>
         <div><label htmlFor="tenantform-penalty-type">Penalty Type</label><select id="tenantform-penalty-type" className="inp" value={form.penalty_type} onChange={e => setForm(p => ({ ...p, penalty_type: e.target.value, custom_penalty_rate: e.target.value === "percentage" ? p.custom_penalty_rate : "", custom_penalty_lumpsum: e.target.value === "lumpsum" ? p.custom_penalty_lumpsum : "", custom_penalty_frequency: ["system", "none"].includes(e.target.value) ? "system" : p.custom_penalty_frequency }))}><option value="system">System Default</option><option value="percentage">Percentage</option><option value="lumpsum">Lumpsum</option><option value="none">No Penalty</option></select></div>
         <div><label htmlFor="tenantform-penalty-rate">Penalty Rate (%)</label><input id="tenantform-penalty-rate" className="inp" type="number" value={form.custom_penalty_rate} onChange={e => setForm(p => ({ ...p, custom_penalty_rate: e.target.value, custom_penalty_lumpsum: e.target.value ? "" : p.custom_penalty_lumpsum, penalty_type: e.target.value ? "percentage" : p.penalty_type }))} /></div>
         <div><label htmlFor="tenantform-lumpsum-penalty">Lumpsum Penalty</label><input id="tenantform-lumpsum-penalty" className="inp" type="number" value={form.custom_penalty_lumpsum} onChange={e => setForm(p => ({ ...p, custom_penalty_lumpsum: e.target.value, custom_penalty_rate: e.target.value ? "" : p.custom_penalty_rate, penalty_type: e.target.value ? "lumpsum" : p.penalty_type }))} /></div>
