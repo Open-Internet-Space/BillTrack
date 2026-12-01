@@ -1,4 +1,4 @@
-import { allotteeLabel, formatCurrency } from "../../shared/format.js";
+import { allotteeLabel, formatCurrency, formatTermEnd } from "../../shared/format.js";
 import { Fragment, useState, useEffect, useMemo } from "react";
 import API from '../../api';
 import { calculateFullMonthRent, RentEntryFields } from './RentEntryFields';
@@ -66,8 +66,11 @@ export function BillForm({ tenants, initialTenant, initialAllotment, onSave, onC
       [key]: { ...(prev[key] || { electric: "", electric_reading: "" }), [field]: value }
     }));
   };
-  const eligibleTerms = terms.rows.filter(term => String(term.tenant) === String(form.tenant)
-    && term.start_date.slice(0, 7) <= form.from_period && (term.effective_end || term.end_date).slice(0, 7) >= form.to_period);
+  const eligibleTerms = terms.rows.filter(term => {
+    const end = term.effective_end || term.end_date;
+    return String(term.tenant) === String(form.tenant) && term.start_date.slice(0, 7) <= form.from_period
+      && (!end || end.slice(0, 7) >= form.to_period);
+  });
   const selectedTerm = eligibleTerms.find(term => String(term.id) === String(form.allotment))
     || (!form.allotment && eligibleTerms.length === 1 ? eligibleTerms[0] : null);
   const notice = form.billing_category === 'allotment' && selectedTerm?.notice_governed;
@@ -138,7 +141,7 @@ export function BillForm({ tenants, initialTenant, initialAllotment, onSave, onC
         <div style={{ gridColumn: '1/-1' }}><label htmlFor="billform-category">Bill category</label><select className="inp" id="billform-category" value={form.billing_category} onChange={e => set('billing_category', e.target.value)}><option value="allotment">Allotment</option><option value="other">Other monthly charges</option></select></div>
         <div><label htmlFor="billform-from-month">From Month</label><input id="billform-from-month" className="inp" type="month" value={form.from_period} onChange={e => set("from_period", e.target.value)} /></div>
         <div><label htmlFor="billform-to-month">To Month</label><input id="billform-to-month" className="inp" type="month" value={form.to_period} onChange={e => set("to_period", e.target.value)} /></div>
-        {form.billing_category === 'allotment' && <div style={{ gridColumn: '1/-1' }}><label htmlFor="billform-allotment">Allotment term</label><select className="inp" id="billform-allotment" value={selectedTerm?.id || ''} onChange={e => set('allotment', e.target.value)}><option value="">Choose a term</option>{eligibleTerms.map(term => <option key={term.id} value={term.id}>{term.award_reference || term.register_label || term.tenant_name} · {term.start_date} — {term.effective_end || term.end_date}</option>)}</select>
+        {form.billing_category === 'allotment' && <div style={{ gridColumn: '1/-1' }}><label htmlFor="billform-allotment">Allotment term</label><select className="inp" id="billform-allotment" value={selectedTerm?.id || ''} onChange={e => set('allotment', e.target.value)}><option value="">Choose a term</option>{eligibleTerms.map(term => <option key={term.id} value={term.id}>{term.award_reference || term.register_label || term.tenant_name} · {term.start_date} — {term.effective_end || term.end_date || formatTermEnd(term)}</option>)}</select>
           {terms.loading ? <p role="status">Loading allotments…</p> : terms.error ? <div role="alert">{terms.error}<button className="btn-ghost" onClick={() => setRetry(n => n + 1)}>Retry allotments</button></div> : !eligibleTerms.length && <p>No allotment covers this billing range. Record or review the allotment term under Allotments.</p>}</div>}
         {form.billing_category === 'allotment' && form.allotment && !selectedTerm && !terms.loading && <p style={{gridColumn:'1/-1'}}>The selected allotment does not cover this range. Review the dates or explicitly choose another term.</p>}
         <RentEntryFields prefix="billform" method={rentMethod} form={form} directRent={form.rent} directField="rent"

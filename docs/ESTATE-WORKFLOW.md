@@ -14,6 +14,12 @@ See the [changelog](../CHANGELOG.md) for release details and upgrade notes.
 
 See [Dashboard layout and collections](DASHBOARD.md) for the movable attention, overdue, and upcoming dates panels.
 
+## Allotments without a fixed end date
+
+Under **How the term ends** in **Record term**, choose **No fixed end date** when the issuing authority sets no expiry, or **Until work completion** for a contractor allotment tied to a project. Record the authorising document and start date. Existing fixed-date terms continue to require their end date. Temporary extensions and notice-governed terms use fixed dates.
+
+BillTrack keeps an undated term current from its start date and permits billing for covered months. It does not schedule an expiry warning or an end-based performance or refund review while the end date is unknown. To close the term, use **Edit term** to record the effective closure date or actual work completion date with its authority reference. Closure updates which months can be billed, preserves past bills and leaves physical handover to its own record.
+
 ## Communication switches
 
 Under **Admin → System Settings → Estate features**, use **New signups** to control requests for new accounts, **Bills email communication** to control sending bill reminders from Admin, and **Bills email format for copying** to control **Email Drafts**. Save with a change reason and reload BillTrack. The switches work independently. Existing account verification and recovery, dispatch evidence, and reminder delivery history remain accessible.
@@ -41,7 +47,7 @@ Open **Compliance** in the sidebar to search requirements, filter by type or sta
 
 - **GSTIN evidence** stays applicable. Choose **GST registration certificate** or **Documented basis for non-registration** and record the supporting file by the Institute's deadline. An existing GSTIN in the allottee profile does not verify the certificate.
 - **FSSAI licence or registration** starts as applicable. Confirm that food is sold or planned and enter the planned or actual start date when known. A separate Institute date tracks document submission. The dashboard uses the earlier known date, and evidence recorded after that date is marked late when verified. For a non-food allotment, clear applicability and record the reason.
-- **Performance review** is due two calendar months before the effective term end. A changed end date updates the calculated review date.
+- **Performance review** is due two calendar months before the effective term end for fixed-date terms. An undated term gets its review date when staff record the closure or work completion date.
 - Previous police-verification entries remain in Admin as historical records.
 
 New terms get the three requirements automatically. Current and upcoming terms for active allottees get missing rows on upgrade. **Admin → System Settings → Allotment and estate rules** controls the GSTIN and FSSAI default intervals.
@@ -71,7 +77,7 @@ When adding a contract in **Add Allotment** or **Edit Allotment**, tick **Not Av
 
 | When it applies | Essential details |
 | --- | --- |
-| All contracts | Award or extension letter reference, letter issue date, term start date, term end date and monthly charge basis |
+| All contracts | Authorising order, MoU or go-ahead reference and date, term start, how the term ends, and monthly charge basis. A fixed-date term also requires an inclusive end date. |
 | **Area × accepted rate** | Actual allotted area and accepted monthly rate per square foot |
 | **Flat monthly charge** | Approved monthly amount |
 | Notice-based initial charge | Accepted charge approval reference and, for area-based rent, measurement reference |
@@ -90,7 +96,7 @@ Open **Rent rates** from the allotment row or the allottee profile. If the recor
 
 **Details** shows the contractual dates and separate possession/handover evidence. **Edit term / handover** records corrections with a written reason. Record the possession or handover date together with its supporting reference. Recording termination preserves the original end date.
 
-**Record renewal** creates a new term linked to the prior term, under the same register entry. The suggested dates follow the preceding term; confirm them from the actual letter. Previous possession, handover and approval evidence are not copied into a false new event. Performance and approval references are mandatory; at most two extensions follow the original award. Settle the assessed extension fee before recording the renewal.
+**Record renewal** creates a new term under the same register entry after the preceding term has a recorded end. Confirm the dates and authority from the actual documents. Use a MoU or go-ahead as renewal evidence for non-notice MoU terms. For an approved notice-governed renewal, record the performance and approval references and settle the extension fee. Up to two extensions can follow the original award.
 
 ## Requirements and attention
 

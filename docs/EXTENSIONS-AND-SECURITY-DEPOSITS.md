@@ -2,6 +2,12 @@
 
 Start in **Allotments → View term history** for the allottee. Each row represents one recorded contract term.
 
+## MoU or go-ahead allotments and extensions
+
+In **Record allotment** or **Record renewal**, choose **MoU or go-ahead** under **Allotment basis**. Enter the authorising document’s reference and date, and the term dates stated in it. For a MoU outside the notice-based workflow, this document serves as renewal evidence and the recorded agreement determines the term length. Notice-governed allotments continue to use their approval and applicable extension-fee rules.
+
+On any original allotment, select **Security deposit not applicable** and enter the MoU clause or other authority. The decision also applies to its extensions. BillTrack suppresses deposit requirements and alerts and preserves posted receipts, refunds and the amount already held. A change to a saved decision uses the usual correction and justification workflow.
+
 ## Raise and print an extension fee
 
 1. Open **Details** on the preceding term. Under **One-off charges and receipts**, select **Assess extension fee**. Enter the approved assessment, tax, deadline, and reference.

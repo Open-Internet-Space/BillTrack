@@ -93,6 +93,8 @@ class SecurityMovement(models.Model):
         root = self.original_award
         if root.renewal_of_id:
             raise ValidationError('Security belongs to the original award, not a separate renewal deposit.')
+        if self.kind == 'received' and root.security_not_applicable:
+            raise ValidationError('This allotment has no applicable deposit requirement. Review the recorded decision before accepting a receipt.')
         if not self.reference.strip() or not self.reason.strip():
             raise ValidationError('Record the actual payment/approval reference and reason.')
         if self.effective_date and self.effective_date > timezone.localdate():

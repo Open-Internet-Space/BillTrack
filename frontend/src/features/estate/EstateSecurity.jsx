@@ -24,15 +24,18 @@ export function EstateSecurity({originalAward,term,chain,revision,setModal,user}
   const receipts = account?.movements.filter(movement => movement.kind === 'received') || [];
   return <section className="estate-detail" aria-label="Security deposit">
     <h3>Security deposit · original award</h3>
-    {state.loading?<p role="status">Loading security deposit…</p>:state.error?<div role="alert"><p>{state.error}</p><button className="btn-ghost" onClick={()=>setRetry(n=>n+1)}>Retry security account</button></div>:<>
+    {state.loading?<p role="status">Loading security deposit…</p>:state.error?<div role="alert"><p>{state.error}</p><button className="btn-ghost" onClick={()=>setRetry(n=>n+1)}>Retry security account</button></div>:
+      account.not_applicable && !account.movements.length ? <p>Not applicable · {account.exemption_reference}</p> : <>
       <p className="payment-guidance">This deposit belongs to the original award and its renewals. It is a liability, separate from rent collections. Actions record evidence and do not transfer money.</p>
       <dl className="estate-facts">
-        <div><dt>Approved requirement</dt><dd>{account.required_amount===null?'Not reviewed':formatCurrency(account.required_amount)} · {account.requirement_reference||'No approval recorded'}</dd></div>
+        <div><dt>Approved requirement</dt><dd>{account.not_applicable ? `Not applicable · ${account.exemption_reference}` :
+          `${account.required_amount===null?'Not reviewed':formatCurrency(account.required_amount)} · ${account.requirement_reference||'No approval recorded'}`}</dd></div>
         {account.requirement_suggestion && <div><dt>Calculated deposit for review</dt><dd>{formatCurrency(account.requirement_suggestion.required_amount)} · Initial monthly rent {formatCurrency(account.requirement_suggestion.initial_monthly_rent)}</dd></div>}
         <div><dt>Deposit timing</dt><dd>{timingLabel[account.timing] || 'Not recorded'}</dd></div>
         {account.offer_date && <div><dt>Offer of allotment date</dt><dd>{formatDate(account.offer_date)}</dd></div>}
         <div><dt>Deposit deadline</dt><dd>{formatDate(account.effective_due_date)}{account.extended_due_date&&` · Extension: ${account.extension_reference}`}</dd></div>
-        <div><dt>Received / requirement still due</dt><dd>{formatCurrency(account.received)} / {account.required_amount === null ? 'Pending review' : formatCurrency(account.outstanding_requirement)}</dd></div>
+        <div><dt>Received / requirement still due</dt><dd>{formatCurrency(account.received)} / {account.not_applicable ? 'Not applicable' :
+          account.required_amount === null ? 'Pending review' : formatCurrency(account.outstanding_requirement)}</dd></div>
         <div><dt>Currently held</dt><dd>{formatCurrency(account.held)}</dd></div>
         {term?.renewal_of && <div><dt>Deposit carry-forward for this extension</dt><dd>{term.carry_forward_deposit ? 'Recorded' : 'Not recorded'}</dd></div>}
         <div><dt>Refunded / applied / forfeited</dt><dd>{formatCurrency(account.refunded)} / {formatCurrency(account.applied)} / {formatCurrency(account.forfeited)}</dd></div>
@@ -42,16 +45,16 @@ export function EstateSecurity({originalAward,term,chain,revision,setModal,user}
           {canCorrect && <button className="btn-ghost" onClick={()=>setModal({type:'securityEvidenceCorrection',account})}>Correct refund exception</button>}
         </div>}
       </dl>
-      {account.required_amount === null && <p className="payment-guidance">Deposit receipts appear in the ledger. {user?.is_superuser ? 'Use Edit deposit requirement to confirm the approved amount and calculate any balance due.' : 'A superuser must review the requirement before the balance due can be confirmed.'}</p>}
+      {!account.not_applicable && account.required_amount === null && <p className="payment-guidance">Deposit receipts appear in the ledger. {user?.is_superuser ? 'Use Edit deposit requirement to confirm the approved amount and calculate any balance due.' : 'A superuser must review the requirement before the balance due can be confirmed.'}</p>}
       {account.clearance_issues?.length>0&&<details><summary>Matters requiring clearance before a normal refund ({account.clearance_issues.length})</summary><ul>{account.clearance_issues.map((issue,index)=><li key={index}>{issue}</li>)}</ul></details>}
       <div className="estate-actions">
-        {canCorrect && <button className="btn-ghost" onClick={()=>setModal({type:'securityDecision',account,action:'requirement',chain})}>{actionLabel.requirement}</button>}
-        {receipts.length === 0 && <button className="btn-ghost" onClick={()=>setModal({type:'securityReceipt',account})}>Record deposit receipt</button>}
+        {!account.not_applicable && canCorrect && <button className="btn-ghost" onClick={()=>setModal({type:'securityDecision',account,action:'requirement',chain})}>{actionLabel.requirement}</button>}
+        {!account.not_applicable && receipts.length === 0 && <button className="btn-ghost" onClick={()=>setModal({type:'securityReceipt',account})}>Record deposit receipt</button>}
         {receipts.length > 0 && canCorrect && <button className="btn-ghost" onClick={()=>setModal({type:'securityReceiptCorrection',account,receipts})}>Edit deposited amount</button>}
         {user?.is_superuser && ['apply_bill', 'apply_charge', 'refund', 'forfeit'].map(action =>
           <button key={action} className="btn-ghost" disabled={Number(account.held)<=0} onClick={()=>setModal({type:'securityDecision',account,action,chain})}>{actionLabel[action]}</button>)}
       </div>
-      {receipts.length > 0 && <details>
+      {!account.not_applicable && receipts.length > 0 && <details>
         <summary>Additional deposit payment</summary>
         <button className="btn-ghost" onClick={()=>setModal({type:'securityReceipt',account})}>Record additional receipt</button>
       </details>}

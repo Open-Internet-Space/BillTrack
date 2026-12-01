@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import API from '../../api';
-import { formatDate } from '../../shared/format';
+import { formatDate, formatTermEnd } from '../../shared/format';
 import { ModalOverlay } from '../../shared/ModalOverlay';
 import { FormActions } from '../estate/EstateForms';
 
 function coversBill(term, bill) {
   const month = String(bill.month).padStart(2, '0');
   const lastDay = new Date(Date.UTC(bill.year, bill.month, 0)).getUTCDate();
+  const end = term.effective_end || term.end_date;
   return term.start_date <= `${bill.year}-${month}-${lastDay}`
-    && (term.effective_end || term.end_date) >= `${bill.year}-${month}-01`;
+    && (!end || end >= `${bill.year}-${month}-01`);
 }
 
 export function BulkBillLinkForm({ bills, onClose, onLinked }) {
@@ -73,7 +74,7 @@ export function BulkBillLinkForm({ bills, onClose, onLinked }) {
           <select className="inp" required value={termId} onChange={event => setTermId(event.target.value)}>
             <option value="">Choose an allotment term</option>
             {(terms || []).map(term => <option key={term.id} value={term.id}>
-              {term.award_reference} · {formatDate(term.start_date)} – {formatDate(term.effective_end || term.end_date)}
+              {term.award_reference} · {formatDate(term.start_date)} – {formatTermEnd(term)}
             </option>)}
           </select>
         </label>

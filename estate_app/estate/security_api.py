@@ -104,7 +104,7 @@ class SecurityMovementViewSet(AuditedViewSetMixin,mixins.CreateModelMixin,viewse
 
 
 def security_requirement_suggestion(root):
-    if root.security_required_amount is not None:
+    if root.security_not_applicable or root.security_required_amount is not None:
         return None
     rate = root.rent_revisions.filter(effective_date__lte=root.start_date).order_by('-effective_date').first()
     if rate is None or (root.rent_basis == 'area' and root.actual_area is None):
@@ -122,12 +122,13 @@ def security_summary(root):
               for kind in ('received','refunded','applied','forfeited')}
     held = totals['received']-totals['refunded']-totals['applied']-totals['forfeited']
     outstanding = (max(Decimal('0'), root.security_required_amount - totals['received'])
-                   if root.security_required_amount is not None else None)
-    due = root.security_effective_due_date
+                   if root.security_required_amount is not None and not root.security_not_applicable else None)
+    due = None if root.security_not_applicable else root.security_effective_due_date
     return {'id':root.pk,'uuid':str(root.uuid),'register_label':root.register_label,'tenant':root.tenant_id,
         'tenant_name':root.tenant.name,'award_reference':root.award_reference,
         'initial_monthly_rent':f'{root.security_initial_rent:.2f}' if root.security_initial_rent is not None else None,
-        'required_amount':f'{root.security_required_amount:.2f}' if root.security_required_amount is not None else None,
+        'required_amount':f'{root.security_required_amount:.2f}' if outstanding is not None else None,
+        'not_applicable':root.security_not_applicable, 'exemption_reference':root.security_exemption_reference,
         'timing':root.security_timing, 'offer_date':root.security_offer_date.isoformat() if root.security_offer_date else None,
         'allotment_order_date':root.letter_issued_on.isoformat(),
         'post_order_deposit_days':root.estate_rule('post_order_deposit_days'),
@@ -140,7 +141,8 @@ def security_summary(root):
         'effective_due_date':due.isoformat() if due else None,
         'outstanding_requirement':f'{outstanding:.2f}' if outstanding is not None else None,'deposit_overdue':bool(due and due<timezone.localdate() and outstanding),
         'held':f'{held:.2f}',**{key:f'{value:.2f}' for key,value in totals.items()},
-        'refund_review_due':root.security_refund_review_due.isoformat(),'refund_review_status':root.refund_review_status,
+        'refund_review_due':root.security_refund_review_due.isoformat() if root.security_refund_review_due else None,
+        'refund_review_status':root.refund_review_status,
         'refund_review_reference':root.refund_review_reference,'refund_review_reason':root.refund_review_reason,
         'as_of':timezone.localdate().isoformat(),'movements':SecurityMovementSerializer(movements,many=True).data}
 
@@ -151,11 +153,12 @@ def refund_issues(root):
     latest = root
     while getattr(latest,'renewal',None):
         latest = latest.renewal
-    if latest.effective_end >= timezone.localdate():
+    if latest.effective_end is None or latest.effective_end >= timezone.localdate():
         issues.append('The final approved term has not ended.')
     if SystemSettings.feature_enabled('allotment_details_enabled') and not latest.handover_date:
         issues.append('Physical handover of the final term is not confirmed.')
-    for award in Allotment.objects.filter(tenant_id=root.tenant_id,renewal_of__isnull=True,security_required_amount__isnull=False):
+    for award in Allotment.objects.filter(tenant_id=root.tenant_id,renewal_of__isnull=True,
+                                           security_required_amount__isnull=False,security_not_applicable=False):
         if Decimal(security_summary(award)['outstanding_requirement'])>0:
             issues.append(f'Award {award.pk}: the reviewed security requirement is not fully received.')
     for bill in bill_read_queryset().filter(tenant_id=root.tenant_id):
@@ -229,6 +232,8 @@ def prepare_security_decision(root,data,actor,operation_id):
     movement = receipt = None
     issues = []
     if data['action']=='requirement':
+        if root.security_not_applicable:
+            raise ValidationError('This security deposit is marked not applicable on the original allotment.')
         timing = data.get('timing', root.security_timing)
         if timing != root.security_timing:
             root.security_due_date = None
@@ -254,7 +259,7 @@ def prepare_security_decision(root,data,actor,operation_id):
             recorded_by=actor,operation_id=operation_id)
         movement._security_authorized = True
         if data['action']=='refund':
-            if root.security_required_amount is None:
+            if root.security_required_amount is None and not root.security_not_applicable:
                 raise ValidationError('Record the reviewed security requirement before refund clearance.')
             issues = refund_issues(root)
             exception = data.get('exception_reference','')

@@ -80,6 +80,8 @@ class AllotmentSerializer(serializers.ModelSerializer):
             attrs.setdefault('rent_basis', renewal.rent_basis)
         voucher = attrs.get('deposit_voucher')
         if voucher:
+            if attrs.get('security_not_applicable'):
+                raise serializers.ValidationError({'deposit_voucher': 'A deposit receipt requires an applicable security deposit.'})
             if renewal or instance is not None:
                 raise serializers.ValidationError({'deposit_voucher': 'Record later receipts in the original award’s security ledger.'})
             received = voucher['effective_date']
@@ -214,7 +216,7 @@ class AllotmentViewSet(EstateViewSet):
         terms = Allotment.objects.select_related('tenant', 'shop').order_by('tenant__name', '-start_date', 'pk')
         page = self.paginate_queryset(terms)
         rows = [{'id': term.pk, 'register_label': term.register_label, 'award_reference': term.award_reference,
-                 'start_date': term.start_date, 'end_date': term.effective_end} for term in page]
+                 'start_date': term.start_date, 'end_date': term.effective_end, 'end_basis': term.end_basis} for term in page]
         return self.get_paginated_response(rows)
 
     @action(detail=True, methods=['post'], url_path='link-extension')
@@ -294,11 +296,12 @@ class EstateAttentionView(ListAPIView):
         cutoff = today + dt.timedelta(days=SystemSettings.feature_enabled('expiry_alert_days'))
         rows = []
         for term in allotment_queryset():
+            end = term.effective_end
             base = {'allotment': term.pk, 'register_label': term.register_label,
                 'tenant': term.tenant_id, 'tenant_name': term.tenant.name,
-                'end_date': term.effective_end.isoformat(), 'as_of': today.isoformat(),
-                'days_remaining': (term.effective_end - today).days}
-            if term.notice_governed and term.start_date <= today <= term.effective_end:
+                'end_date': end.isoformat() if end else None, 'as_of': today.isoformat(),
+                'days_remaining': (end - today).days if end else None}
+            if term.notice_governed and term.covers_period(today, today):
                 from .billing import rent_schedule
                 try:
                     schedule = rent_schedule(term, today.year, today.month)
@@ -311,27 +314,27 @@ class EstateAttentionView(ListAPIView):
                             'due_date': schedule['missing_revision_dates'][0].isoformat(),
                             'rate_issue': 'A scheduled rent revision requires approval.'})
             successor = getattr(term, 'renewal', None)
-            approved_successor = bool(successor and successor.approval_reference)
+            approved_successor = bool(successor and successor.renewal_approved)
             if term.awaiting_regularisation and not term.termination_date:
                 rows.append({**base, 'kind': 'temporary_extension_review'})
-            if today <= term.effective_end <= cutoff:
+            if end and today <= end <= cutoff:
                 rows.append({**base, 'kind': 'ending', 'renewal_approved': approved_successor})
             physical_successor = bool(successor and successor.start_date <= today and
                                       successor.possession_origin is not None and
                                       successor.possession_origin.pk != successor.pk)
             continued = physical_successor
             while successor:
-                if (successor.approval_reference or successor.awaiting_regularisation) and successor.start_date <= today <= successor.effective_end:
+                if (successor.renewal_approved or successor.awaiting_regularisation) and successor.covers_period(today, today):
                     continued = True
                 successor = getattr(successor, 'renewal', None)
-            if handover_enabled and term.effective_end < today and not continued and not term.handover_date:
+            if handover_enabled and end and end < today and not continued and not term.handover_date:
                 rows.append({**base, 'kind': 'expired_unvacated' if term.possession_origin else 'handover_unknown',
                     'vacation_due_date': term.vacation_due_date.isoformat()})
                 if term.vacation_due_date < today:
                     rows.append({**base, 'kind':'vacation_overdue','due_date':term.vacation_due_date.isoformat()})
-            if (term.notice_governed and today <= term.effective_end <= cutoff and not approved_successor
+            if (term.notice_governed and end and today <= end <= cutoff and not approved_successor
                     and term.extension_number < 2 and not any(c.kind=='extension_fee' for c in term.charges.all())):
-                rows.append({**base,'kind':'renewal_review','due_date':term.effective_end.isoformat()})
+                rows.append({**base,'kind':'renewal_review','due_date':end.isoformat()})
         from ..views.bills import bill_read_queryset
         for bill in bill_read_queryset():
             alert = bill.collection_alert
@@ -377,12 +380,12 @@ class EstateAttentionView(ListAPIView):
             account = security_summary(root)
             base = {'security':root.pk,'allotment':root.pk,'register_label':root.register_label,
                     'tenant':root.tenant_id,'tenant_name':root.tenant.name,'as_of':today.isoformat()}
-            if root.notice_governed and root.security_required_amount is None:
+            if root.notice_governed and not root.security_not_applicable and root.security_required_amount is None:
                 rows.append({**base,'kind':'security_review','due_date':None})
             if account['deposit_overdue']:
                 rows.append({**base,'kind':'deposit_due','due_date':account['effective_due_date'],
                              'shortfall':account['outstanding_requirement']})
-            if root.security_held>0 and root.security_refund_review_due<today:
+            if root.security_held>0 and root.security_refund_review_due and root.security_refund_review_due<today:
                 rows.append({**base,'kind':'refund_review','due_date':account['refund_review_due']})
         kind = request.query_params.get('kind')
         if kind:

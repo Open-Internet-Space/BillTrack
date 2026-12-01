@@ -27,7 +27,7 @@
         <select name="allotment" id="id_allotment">
           <option value="">---------</option>
           {% for term in allotments %}
-          <option value="{{ term.pk }}" {% if data.allotment == term.pk|stringformat:'s' %}selected{% endif %}>{{ term.shop.code }} — {{ term.tenant.name }} — {{ term.start_date }} to {{ term.effective_end }}</option>
+          <option value="{{ term.pk }}" {% if data.allotment == term.pk|stringformat:'s' %}selected{% endif %}>{{ term.shop.code }} — {{ term.tenant.name }} — {{ term.start_date }} to {{ term.effective_end|default:term.get_end_basis_display }}</option>
           {% endfor %}
         </select>
         <div class="help">The selected allottee and all billing months must match this term.</div>

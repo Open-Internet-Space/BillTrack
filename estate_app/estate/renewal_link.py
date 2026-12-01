@@ -12,7 +12,7 @@ def link_existing_extension(term_id, previous_id, *, approval, performance, move
     Allotment.objects.filter(pk=term_id).update(actual_area=F('actual_area'))
     term = Allotment.objects.get(pk=term_id)
     previous = Allotment.objects.filter(pk=previous_id, tenant_id=term.tenant_id, shop_id=term.shop_id).first()
-    if previous is None or previous.pk == term.pk or previous.effective_end >= term.start_date:
+    if previous is None or previous.pk == term.pk or previous.effective_end is None or previous.effective_end >= term.start_date:
         raise ValidationError('Choose an earlier, non-overlapping term for the same allotment.')
     if term.renewal_of_id or Allotment.objects.filter(renewal_of_id__in=[term.pk, previous.pk]).exists():
         raise ValidationError('The selected terms already have a renewal link. Refresh the list and review term history.')

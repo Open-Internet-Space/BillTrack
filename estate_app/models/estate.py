@@ -15,6 +15,8 @@ from .settings import SystemSettings, TERM_RULE_DEFAULTS
 
 
 def calendar_months(day, months):
+    if day is None:
+        return None
     index = day.year * 12 + day.month - 1 + months
     year, month = divmod(index, 12)
     return dt.date(year, month + 1, min(day.day, calendar.monthrange(year, month + 1)[1]))
@@ -94,6 +96,9 @@ class Allotment(models.Model):
     source_notice = models.CharField(max_length=100, blank=True)
     award_reference = models.CharField(max_length=250)
     letter_issued_on = models.DateField()
+    agreement_basis = models.CharField(max_length=8, default='order', choices=[
+        ('order', 'Allotment or extension order'), ('mou', 'MoU or go-ahead'),
+    ])
     estate_rule_snapshot = models.JSONField(default=dict, editable=False)
     tender_reference = models.CharField(max_length=250, blank=True, default='')
     tender_selection = models.CharField(max_length=2, blank=True, default='',
@@ -106,7 +111,10 @@ class Allotment(models.Model):
         choices=[('institute', 'Institute-built'), ('allottee', 'Allottee-built')])
     retail_commenced_on = models.DateField(null=True, blank=True)
     start_date = models.DateField()
-    end_date = models.DateField()
+    end_date = models.DateField(null=True, blank=True)
+    end_basis = models.CharField(max_length=16, default='fixed', choices=[
+        ('fixed', 'Fixed end date'), ('open', 'No fixed end date'), ('work_completion', 'Until work completion'),
+    ])
     rent_basis = models.CharField(max_length=10, choices=[('area', 'Area × accepted rate'), ('flat', 'Flat monthly charge')], default='area')
     actual_area = models.DecimalField(max_digits=12, decimal_places=4, null=True, blank=True, validators=[MinValueValidator(Decimal('0.0001'))])
     measurement_reference = models.CharField(max_length=250, blank=True)
@@ -129,6 +137,8 @@ class Allotment(models.Model):
     vacation_deadline = models.DateField(null=True, blank=True)
     vacation_reference = models.CharField(max_length=250, blank=True)
     security_initial_rent = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    security_not_applicable = models.BooleanField(default=False)
+    security_exemption_reference = models.CharField(max_length=250, blank=True)
     security_required_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     security_timing = models.CharField(max_length=6, blank=True, default='', choices=[
         ('before', 'Before allotment order'), ('after', 'After allotment order')])
@@ -150,6 +160,10 @@ class Allotment(models.Model):
         ordering = ['shop__code', '-start_date', '-pk']
         constraints = [
             models.CheckConstraint(check=models.Q(end_date__gte=models.F('start_date')), name='estate_term_date_order'),
+            models.CheckConstraint(condition=(
+                models.Q(end_basis='fixed', end_date__isnull=False)
+                | models.Q(end_basis__in=['open', 'work_completion'], end_date__isnull=True)
+            ), name='estate_term_end_basis_date'),
             models.CheckConstraint(check=(models.Q(rent_basis='area', actual_area__isnull=False, actual_area__gt=0)
                                           | models.Q(rent_basis='flat', actual_area__isnull=True)),
                                    name='estate_term_rent_basis_area'),
@@ -175,6 +189,8 @@ class Allotment(models.Model):
 
     @property
     def offer_deposit_due_on(self):
+        if self.security_not_applicable:
+            return None
         communicated = self.offer_communicated_on or self.offer_issued_on
         return communicated + dt.timedelta(days=self.estate_rule('offer_deposit_days')) if communicated else None
 
@@ -205,7 +221,7 @@ class Allotment(models.Model):
             if self.construction_basis != 'allottee':
                 raise ValidationError({'retail_commenced_on': 'Record this date for an allottee-built shop.'})
             if (self.start_date and self.retail_commenced_on < self.start_date) or (
-                    self.end_date and self.retail_commenced_on > self.effective_end) or self.retail_commenced_on > timezone.localdate():
+                    self.effective_end and self.retail_commenced_on > self.effective_end) or self.retail_commenced_on > timezone.localdate():
                 raise ValidationError({'retail_commenced_on': 'Record an actual opening date within the term.'})
 
     @property
@@ -217,7 +233,8 @@ class Allotment(models.Model):
         return ('legacy inventory', self.shop_id) if self.shop_id else ('register', self.tenant_id)
 
     def __str__(self):
-        return f'{self.register_label} ({self.start_date} to {self.end_date})'
+        end = self.effective_end or self.get_end_basis_display()
+        return f'{self.register_label} ({self.start_date} to {end})'
 
     def _lineage(self):
         current, seen, chain = self, set(), []
@@ -246,6 +263,15 @@ class Allotment(models.Model):
     def awaiting_regularisation(self):
         return self.temporary_until is not None and self.regularised_on is None
 
+    @property
+    def accepts_mou_as_renewal_evidence(self):
+        return self.agreement_basis == 'mou' and not self.notice_governed
+
+    @property
+    def renewal_approved(self):
+        return bool(self.renewal_of_id and not self.awaiting_regularisation
+                    and (self.approval_reference or self.accepts_mou_as_renewal_evidence))
+
     def validate_temporary_extension(self):
         if self.temporary_until is None:
             if self.regularised_on:
@@ -265,15 +291,24 @@ class Allotment(models.Model):
 
     @property
     def effective_end(self):
-        return min(self.end_date, self.termination_date) if self.termination_date else self.end_date
+        if self.end_date and self.termination_date:
+            return min(self.end_date, self.termination_date)
+        return self.end_date or self.termination_date
+
+    def covers_period(self, start, end):
+        return self.start_date <= end and (self.effective_end is None or self.effective_end >= start)
+
+    def overlaps_term(self, other):
+        return ((other.effective_end is None or self.start_date <= other.effective_end)
+                and (self.effective_end is None or other.start_date <= self.effective_end))
 
     @property
     def possession_origin(self):
         term = self
         for previous in self._lineage()[1:]:
-            if term.possession_date or not (term.approval_reference or term.awaiting_regularisation) or previous.handover_date:
+            if term.possession_date or not (term.renewal_approved or term.awaiting_regularisation) or previous.handover_date:
                 break
-            if term.start_date - previous.effective_end != dt.timedelta(days=1):
+            if previous.effective_end is None or term.start_date - previous.effective_end != dt.timedelta(days=1):
                 break
             term = previous
         return term if term.possession_date else None
@@ -290,6 +325,11 @@ class Allotment(models.Model):
     @property
     def vacation_due_date(self):
         return self.vacation_deadline or calendar_months(self.effective_end, self.estate_rule('vacation_window_months'))
+
+    @property
+    def performance_review_due_date(self):
+        end = self.effective_end
+        return calendar_months(end, -2) if self.end_basis == 'fixed' else end
 
     @property
     def security_held(self):
@@ -312,8 +352,10 @@ class Allotment(models.Model):
     def status_on(self, day):
         if day < self.start_date:
             return 'future'
-        if day <= self.effective_end:
+        if self.effective_end is None or day <= self.effective_end:
             return 'current'
+        if self.end_basis == 'work_completion' and self.termination_date:
+            return 'completed'
         return 'terminated' if self.termination_date else 'expired'
 
     @property
@@ -333,27 +375,25 @@ class Allotment(models.Model):
         self.validate_document_dates()
         self.validate_rent_basis()
         self.validate_temporary_extension()
-        if not all([self.tenant_id, self.start_date, self.end_date, self.letter_issued_on]):
+        self.validate_security_applicability()
+        self.validate_term_end()
+        if not all([self.tenant_id, self.start_date, self.letter_issued_on]):
             return
         if self._state.adding and self.renewal_of_id and not self.shop_id:
             self.shop_id = self.renewal_of.shop_id
         shop = Shop.objects.filter(pk=self.shop_id).first() if self.shop_id else None
         if self.shop_id and shop is None:
             return  # Foreign-key field validation supplies the missing reference error.
-        if self.end_date < self.start_date:
-            raise ValidationError({'end_date': 'End date must be on or after the start date.'})
         if self.start_date < self.letter_issued_on and not self.exception_reference.strip():
             raise ValidationError({'exception_reference': 'An earlier start requires the approved exception reference.'})
         if self.exception_reason.strip() and not self.exception_reference.strip():
             raise ValidationError({'exception_reference': 'Record the approval reference for the date exception reason.'})
-        if self.termination_date and not self.start_date <= self.termination_date <= self.end_date:
-            raise ValidationError({'termination_date': 'Termination must be within the contractual term.'})
         for field, reference in [('termination_date', 'termination_reference'), ('possession_date', 'possession_reference'),
                                  ('handover_date', 'handover_reference'), ('vacation_deadline', 'vacation_reference')]:
             if bool(getattr(self, field)) != bool(getattr(self, reference).strip()):
                 raise ValidationError({reference: 'Record both the date and its evidence/reference.'})
         if self.possession_date and (self.possession_date > timezone.localdate()
-                                    or not self.start_date <= self.possession_date <= self.effective_end):
+                                    or not self.covers_period(self.possession_date, self.possession_date)):
             raise ValidationError({'possession_date': 'Initial possession must fall within the effective term and cannot be in the future.'})
         if self.handover_date:
             origin = self.possession_origin
@@ -409,9 +449,10 @@ class Allotment(models.Model):
             for bill in self.bills.all():
                 first = dt.date(bill.year, bill.month, 1)
                 last = first.replace(day=calendar.monthrange(bill.year, bill.month)[1])
-                if self.start_date > last or self.effective_end < first:
+                if not self.covers_period(first, last):
                     raise ValidationError('The edited term would exclude an existing bill period.')
-        if shop and not shop.active and (existing is None or existing.shop_id != self.shop_id) and self.effective_end >= timezone.localdate():
+        if shop and not shop.active and (existing is None or existing.shop_id != self.shop_id) and (
+                self.effective_end is None or self.effective_end >= timezone.localdate()):
             raise ValidationError({'shop': 'Retired premises cannot receive a current or future allotment.'})
         if self.renewal_of_id:
             chain = self._lineage()
@@ -426,9 +467,12 @@ class Allotment(models.Model):
                 raise ValidationError({'renewal_of': 'Only two yearly extensions are permitted under the original award.'})
             if previous.shop_id != self.shop_id or previous.tenant_id != self.tenant_id:
                 raise ValidationError({'renewal_of': 'A renewal must retain its allotment register entry.'})
-            if self.start_date <= previous.effective_end:
+            if previous.effective_end is None or self.start_date <= previous.effective_end:
                 raise ValidationError({'start_date': 'A renewal must start after its preceding term ends.'})
-            if not self.awaiting_regularisation and (not self.performance_reference.strip() or not self.approval_reference.strip()):
+            if self.regularised_on and not self.approval_reference.strip():
+                raise ValidationError({'approval_reference': 'Record the meeting approval reference for regularisation.'})
+            if not (self.awaiting_regularisation or self.accepts_mou_as_renewal_evidence) and (
+                    not self.performance_reference.strip() or not self.approval_reference.strip()):
                 raise ValidationError({'approval_reference': 'Renewal requires satisfactory performance and approval references.'})
             if not self.awaiting_regularisation and previous.notice_governed and (existing is None or existing.awaiting_regularisation or existing.renewal_of_id != self.renewal_of_id
                                              or existing.approval_reference != self.approval_reference):
@@ -436,9 +480,10 @@ class Allotment(models.Model):
                 if fee is None or fee.balance_due > 0:
                     raise ValidationError({'approval_reference': 'Assess and settle the notified extension fee before approving renewal.'})
             maximum = yearly_end(self.start_date)
-            if self.end_date > maximum and not self.exception_reference.strip():
+            if self.end_date and self.end_date > maximum and not (self.exception_reference.strip() or self.accepts_mou_as_renewal_evidence):
                 raise ValidationError({'end_date': 'A yearly extension cannot exceed one year without an approved exception.'})
-        elif self.end_date > yearly_end(self.letter_issued_on) and not self.exception_reference.strip():
+        elif self.end_date and self.end_date > yearly_end(self.letter_issued_on) and not (
+                self.exception_reference.strip() or self.accepts_mou_as_renewal_evidence):
             raise ValidationError({'end_date': 'An initial award exceeding one year requires an approved exception.'})
         peers = type(self).objects.exclude(pk=self.pk)
         peers = (peers.filter(shop_id=self.shop_id) if shop
@@ -449,7 +494,7 @@ class Allotment(models.Model):
             if not initially_available and not handed_over:
                 raise ValidationError({'possession_date': 'Confirm initial availability or the previous handover before possession.'})
         for peer in peers:
-            if peer.start_date <= self.effective_end and peer.effective_end >= self.start_date:
+            if self.overlaps_term(peer):
                 raise ValidationError({'start_date': 'This register entry already has an overlapping allotment term.'})
         terms = [*peers, self]
         by_id = {term.pk: term for term in terms if term.pk}
@@ -462,6 +507,28 @@ class Allotment(models.Model):
         for (_, end), (start, _) in zip(periods, periods[1:]):
             if end is None or start <= end:
                 raise ValidationError({'possession_date': 'Previous physical possession must end before a new possession begins.'})
+
+    def validate_term_end(self):
+        if self.end_basis == 'fixed' and self.end_date is None:
+            raise ValidationError({'end_date': 'Enter the fixed end date or select a term without a fixed end date.'})
+        if self.end_basis != 'fixed' and self.end_date is not None:
+            raise ValidationError({'end_date': 'Clear the fixed end date for this term type.'})
+        if self.end_basis != 'fixed' and (self.temporary_until or self.notice_governed):
+            raise ValidationError({'end_basis': 'Temporary extensions and notice-governed terms need a fixed end date.'})
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValidationError({'end_date': 'End date must be on or after the start date.'})
+        if self.termination_date and (
+                (self.start_date and self.termination_date < self.start_date)
+                or (self.end_date and self.termination_date > self.end_date)):
+            raise ValidationError({'termination_date': 'The closure date must be within the contractual term.'})
+        if self.end_basis == 'work_completion' and self.termination_date and self.termination_date > timezone.localdate():
+            raise ValidationError({'termination_date': 'Record the actual work completion date on or before today.'})
+
+    def validate_security_applicability(self):
+        if self.security_not_applicable and (self.renewal_of_id or not self.security_exemption_reference.strip()):
+            raise ValidationError({'security_exemption_reference': 'Record the MoU clause or authority for no deposit on the original allotment.'})
+        if not self.security_not_applicable and self.security_exemption_reference.strip():
+            raise ValidationError({'security_exemption_reference': 'Select Security deposit not applicable or clear its reference.'})
 
     def save(self, *args, **kwargs):
         using = kwargs.get('using') or router.db_for_write(type(self), instance=self)
@@ -492,7 +559,7 @@ class Allotment(models.Model):
         for kind, due in [
             ('gst', self.letter_issued_on + dt.timedelta(days=self.estate_rule('gst_registration_days'))),
             ('food', self.letter_issued_on + dt.timedelta(days=food_days) if food_days else None),
-            ('performance', calendar_months(self.effective_end, -2)),
+            ('performance', self.performance_review_due_date),
         ]:
             self.requirements.get_or_create(kind=kind, defaults={'due_date': due})
 
@@ -544,7 +611,7 @@ class AllotmentRequirement(models.Model):
     @property
     def action_due_date(self):
         if self.kind == 'performance':
-            return calendar_months(self.allotment.effective_end, -2)
+            return self.allotment.performance_review_due_date
         if self.kind == 'food' and self.food_sales_start_on:
             return min(self.due_date, self.food_sales_start_on) if self.due_date else self.food_sales_start_on
         return self.due_date

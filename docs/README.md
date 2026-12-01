@@ -2,6 +2,8 @@
 
 **Start with [Setup and updates](SETUP.md).** It explains the two folders, how updates reach the office and which instructions apply to your task.
 
+The MoU, security deposit exemption, and undated term guides describe the current `master` branch. See the [Unreleased changelog](../CHANGELOG.md#unreleased) for changes after the tagged LTS.
+
 Superuser corrections and retained before/after snapshots: [Activity log](ACTIVITY-HISTORY.md).
 
 Develop and test in a separate checkout. The live installation is the folder used by the running service and holds real records, uploads and private settings. Each computer can use different folders and drive letters.
@@ -18,9 +20,10 @@ Develop and test in a separate checkout. The live installation is the folder use
 
 ## Use BillTrack
 
+- [Undated government and contractor allotments](ESTATE-WORKFLOW.md#allotments-without-a-fixed-end-date)
 - [Estate staff workflow](ESTATE-WORKFLOW.md) and [estate API](ESTATE-API.md). The sidebar **Knowledge Base** lists the staff guides.
 - [Compliance dashboard](ESTATE-WORKFLOW.md#compliance-in-the-frontend). Track GSTIN evidence, FSSAI evidence and performance reviews.
-- [Extensions and security deposits](EXTENSIONS-AND-SECURITY-DEPOSITS.md). Raise extension fees, link terms, and review and carry forward deposits.
+- [Extensions and security deposits](EXTENSIONS-AND-SECURITY-DEPOSITS.md). Record MoU or go-ahead terms, manage extension fees, and record whether a deposit applies.
 - [Changelog](../CHANGELOG.md).
 - [Invoice settings](INVOICES-AND-SETTINGS.md), [receipt billing](RECEIPT-BILLING.md), [reports](REPORTS.md) and [lists and filters](LISTS-AND-FILTERS.md).
 - [Manual email drafts](EMAIL-DRAFTS.md) and [email reminders](EMAIL-REMINDERS.md).

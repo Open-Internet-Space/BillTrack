@@ -31,6 +31,70 @@ class EstateApiTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         return response.data
 
+    def test_undated_terms_stay_billable_until_documented_work_completion(self):
+        allotments = '/api/allotments/'
+        payload = self.payload(source_notice='', end_basis='work_completion', end_date=None)
+        invalid = self.api.post(allotments, {**payload, 'end_basis': 'fixed'}, format='json')
+        self.assertEqual(invalid.status_code, 400, invalid.data)
+        created = self.api.post(allotments, payload, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        term_id = created.data['id']
+        self.assertEqual(created.data['status'], 'current')
+        self.assertIsNone(created.data['effective_end'])
+        self.assertIsNone(self.api.get(f'/api/estate-security/{term_id}/').data['refund_review_due'])
+        term = self.Allotment.objects.get(pk=term_id)
+        self.assertIsNone(term.requirements.get(kind='performance').action_due_date)
+        attention = self.api.get('/api/estate/attention/', {'kind': 'ending'})
+        self.assertEqual(attention.status_code, 200)
+        self.assertNotIn(term_id, [row['allotment'] for row in attention.data['results']])
+        overlap = self.api.post(allotments, self.payload(
+            source_notice='', award_reference='Another order', start_date='2026-12-01',
+        ), format='json')
+        self.assertEqual(overlap.status_code, 400, overlap.data)
+        invoice = {'tenant': self.tenant.pk, 'allotment': term_id, 'year': 2026, 'month': 10, 'full_month_rent': '500'}
+        bill = self.api.post('/api/bills/', invoice, format='json')
+        self.assertEqual(bill.status_code, 201, bill.data)
+        closed = self.api.patch(f'{allotments}{term_id}/', {
+            'termination_date': '2026-11-10', 'termination_reference': 'Completion certificate',
+            'change_reason': 'Record the actual completion date',
+        }, format='json')
+        self.assertEqual(closed.status_code, 200, closed.data)
+        self.assertEqual(closed.data['status'], 'completed')
+        self.assertEqual(closed.data['effective_end'], dt.date(2026, 11, 10))
+        self.assertEqual(self.api.post('/api/bills/', {**invoice, 'month': 12}, format='json').status_code, 400)
+        self.assertTrue(Bill.objects.filter(pk=bill.data['id'], allotment_id=term_id).exists())
+        government_allottee = Tenant.objects.create(name='Government programme allottee', type='Shop')
+        open_term = self.api.post(allotments, {**payload, 'tenant': government_allottee.pk,
+                                             'end_basis': 'open', 'award_reference': 'Programme order'}, format='json')
+        self.assertEqual(open_term.status_code, 201, open_term.data)
+        self.assertIsNone(open_term.data['effective_end'])
+
+    def test_mou_term_and_renewal_can_use_authority_without_tender_or_deposit(self):
+        base = self.payload(agreement_basis='mou', source_notice='', end_date='2027-12-31',
+                            security_not_applicable=True, security_exemption_reference='MoU clause 4')
+        rejected = self.api.post('/api/allotments/', {**base, 'security_exemption_reference': ''}, format='json')
+        self.assertEqual(rejected.status_code, 400, rejected.data)
+        created = self.api.post('/api/allotments/', base, format='json')
+        self.assertEqual(created.status_code, 201, created.data)
+        root = created.data['id']
+        account = self.api.get(f'/api/estate-security/{root}/').data
+        self.assertTrue(account['not_applicable'])
+        self.assertIsNone(account['requirement_suggestion'])
+        self.assertIsNone(account['effective_due_date'])
+        receipt = self.api.post('/api/security-movements/', dict(
+            original_award=root, amount='200.00', effective_date='2026-11-10',
+            reference='Unneeded voucher', reason='Synthetic evidence',
+        ), format='json')
+        self.assertEqual(receipt.status_code, 400, receipt.data)
+        renewal = self.api.post('/api/allotments/', self.payload(
+            agreement_basis='mou', source_notice='', renewal_of=root, award_reference='MoU extension',
+            letter_issued_on='2027-12-30', start_date='2028-01-01', end_date='2029-12-31',
+            performance_reference='', approval_reference='',
+        ), format='json')
+        self.assertEqual(renewal.status_code, 201, renewal.data)
+        self.assertEqual(renewal.data['original_award_id'], root)
+        self.assertTrue(self.Allotment.objects.get(pk=renewal.data['id']).renewal_approved)
+
     def test_switch_controls_audited_corrections_in_app_and_admin(self):
         term = self.create_term(source_notice='', letter_issued_on='2026-01-14',
                                 exception_reference='Original approval', exception_reason='Earlier start approved')
@@ -440,7 +504,7 @@ class EstateApiTests(TestCase):
     def test_admin_creation_seeds_the_same_award_requirements_as_api(self):
         self.client.force_login(self.user)
         response = self.client.post('/admin/estate_app/allotment/add/', {
-            **self.payload(rent_basis='area'), '_save': 'Save', 'change_reason': 'Record the award'})
+            **self.payload(rent_basis='area', agreement_basis='order', end_basis='fixed'), '_save': 'Save', 'change_reason': 'Record the award'})
         self.assertEqual(response.status_code, 302)
         term = self.Allotment.objects.get(tenant=self.tenant, shop__isnull=True)
         self.assertEqual(set(term.requirements.values_list('kind', flat=True)), {'performance', 'gst', 'food'})

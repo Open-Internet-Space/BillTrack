@@ -122,6 +122,10 @@ def validate_data(data):
             for flag in ('record_corrections_enabled', 'new_signups_enabled', 'bill_email_enabled', 'bill_email_copy_enabled'):
                 fields.setdefault(flag, True)
         if label == 'estate_app.allotment':
+            fields.setdefault('agreement_basis', 'order')
+            fields.setdefault('end_basis', 'fixed')
+            fields.setdefault('security_not_applicable', False)
+            fields.setdefault('security_exemption_reference', '')
             fields.setdefault('estate_rule_snapshot', {})
             fields.setdefault('rent_basis', 'area')
             fields.setdefault('carry_forward_deposit', False)

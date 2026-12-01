@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added MoU or go-ahead authority for allotments and renewals. Staff can record a referenced decision that a security deposit does not apply.
+- Added open-ended government programme allotments and contractor terms that end on recorded work completion. Billing observes the recorded closure and keeps previous invoices linked.
+- Updated the estate workflow, rules, API, billing, and data transfer guides.
+
 ## v2.2.1 LTS — 1 December 2026
 
 - Added temporary extensions that can be billed pending a meeting decision. Regularise the same term after approval and settlement of the applicable fee.

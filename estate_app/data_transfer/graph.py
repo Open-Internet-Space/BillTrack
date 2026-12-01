@@ -50,15 +50,15 @@ def validate_graph(objects):
         require(len(chain)<=3,'An award permits only two extensions.')
         term.validate_rent_basis()
         term.validate_document_dates()
-        require(term.end_date>=term.start_date,'Invalid allotment dates.')
+        term.validate_term_end()
         require(term.start_date>=term.letter_issued_on or term.exception_reference.strip(),'An earlier term start requires approved authority.')
         require(not term.exception_reason.strip() or term.exception_reference.strip(),'A date exception reason requires an approval reference.')
-        require(not term.termination_date or term.start_date<=term.termination_date<=term.end_date,'Invalid effective termination date.')
         for date,ref in [('termination_date','termination_reference'),('possession_date','possession_reference'),
                          ('handover_date','handover_reference'),('vacation_deadline','vacation_reference')]:
             require(bool(getattr(term,date))==bool(getattr(term,ref).strip()),'Term dates and evidence references must be recorded together.')
         if term.possession_date:
-            require(term.start_date<=term.possession_date<=min(today,term.effective_end),'Invalid actual possession date.')
+            require(term.possession_date <= today and term.covers_period(term.possession_date, term.possession_date),
+                    'Invalid actual possession date.')
         if term.shop_id and term.possession_date:
             require((term.shop.availability_confirmed_on and term.shop.availability_confirmed_on<=term.possession_date)
                 or any(peer.shop_id==term.shop_id and peer.pk!=term.pk and peer.handover_date and peer.handover_date<term.possession_date for peer in terms),
@@ -68,14 +68,16 @@ def validate_graph(objects):
             require(origin is not None and max(term.start_date, origin.possession_date) <= term.handover_date <= today,
                     'Handover requires recorded or continued possession in the term.')
         term.validate_temporary_extension()
+        term.validate_security_applicability()
         if term.renewal_of_id:
             previous=term.renewal_of
             require(term.renewal_of_id not in successors,'A preceding term cannot have two renewals.')
             successors.add(term.renewal_of_id)
             require((term.shop_id,term.tenant_id)==(previous.shop_id,previous.tenant_id),'Renewal ownership differs from the preceding term.')
             require(term.rent_basis==previous.rent_basis,'A renewal retains the original charge basis.')
-            require(not previous.awaiting_regularisation and term.start_date>previous.effective_end and (
-                    term.awaiting_regularisation or (term.approval_reference.strip() and term.performance_reference.strip())),
+            require(not previous.awaiting_regularisation and previous.effective_end and term.start_date>previous.effective_end and (
+                    term.awaiting_regularisation or term.accepts_mou_as_renewal_evidence
+                    or (term.approval_reference.strip() and term.performance_reference.strip())),
                     'Renewal needs nonoverlapping dates, approval and performance evidence.')
             maximum=yearly_end(term.start_date)
         else:
@@ -84,7 +86,9 @@ def validate_graph(objects):
             require(key not in awards,'Duplicate original award reference in the allotment history.')
             awards.add(key)
             maximum=yearly_end(term.letter_issued_on)
-        require(term.end_date<=maximum or term.exception_reference.strip(),'A longer term needs its approved exception.')
+        require(not term.regularised_on or term.approval_reference.strip(), 'Regularisation needs the meeting approval reference.')
+        require(not term.end_date or term.end_date<=maximum or term.exception_reference.strip() or term.accepts_mou_as_renewal_evidence,
+                'A longer term needs its approved exception.')
         if term.security_required_amount is not None:
             require(not term.renewal_of_id and term.security_initial_rent is not None and
                 term.security_required_amount>=required_security(term.security_initial_rent, term),'Invalid original-award security requirement.')
@@ -104,7 +108,7 @@ def validate_graph(objects):
     for index,term in enumerate(terms):
         for peer in terms[index+1:]:
             if term.record_scope!=peer.record_scope:continue
-            require(term.start_date>peer.effective_end or peer.start_date>term.effective_end,'Shop allotment terms overlap.')
+            require(not term.overlaps_term(peer),'Shop allotment terms overlap.')
     terms_by_scope = defaultdict(list)
     for term in terms:
         terms_by_scope[term.record_scope].append(term)
@@ -147,7 +151,7 @@ def validate_graph(objects):
             term=bill.allotment
             require(term.tenant_id==bill.tenant_id,'Bill belongs to a different allottee from its term.')
             first=dt.date(bill.year,bill.month,1);last=first.replace(day=calendar.monthrange(bill.year,bill.month)[1])
-            require(term.start_date<=last and term.effective_end>=first,'Bill period is outside its term.')
+            require(term.covers_period(first, last),'Bill period is outside its term.')
         if bill.billing_policy=='notices_368_369':
             require(bill.allotment_id and bill.allotment.notice_governed and not bill.issue_date,'Invalid notice-policy linkage or legacy receipt date.')
             require(not bill.raised_date or bill.raised_date<=today,'Invoice raising cannot be future-dated.')

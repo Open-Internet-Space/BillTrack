@@ -3,11 +3,11 @@ import API from '../../api';
 import FilterBar, { matchesSearch } from '../../Filters';
 import Pagination, { BottomPagination, usePagination } from '../../Pagination';
 import RefreshButton from '../../RefreshButton';
-import { formatCurrency, formatDate } from '../../shared/format';
+import { formatCurrency, formatDate, formatTermEnd } from '../../shared/format';
 import { EstateCharges } from './EstateCharges';
 import { EstateSecurity } from './EstateSecurity';
 
-const termLabel = { current: 'Current', future: 'Future', expired: 'Expired', terminated: 'Terminated' };
+const termLabel = { current: 'Current', future: 'Future', expired: 'Expired', terminated: 'Terminated', completed: 'Work completed' };
 const State = ({ value, children }) => <span className="estate-state" data-state={value}>{children || value}</span>;
 
 function RentSchedule({ term, rates, setModal, correctionsEnabled }) {
@@ -56,7 +56,8 @@ export function EstatePage({ context, revision, setModal, onOpenBills, onBack, u
   const originalAward = selectedTerm?.original_award_id || selectedTerm?.id;
   const renewedTerms = new Set(state.terms.map(term => term.renewal_of));
   const predecessors = term => term.renewal_of || renewedTerms.has(term.id) ? [] : state.terms.filter(other =>
-    other.tenant === term.tenant && other.shop === term.shop && (other.effective_end || other.end_date) < term.start_date &&
+    other.tenant === term.tenant && other.shop === term.shop && (other.effective_end || other.end_date) &&
+    (other.effective_end || other.end_date) < term.start_date &&
     other.extension_number < 2 && other.notice_governed === term.notice_governed && other.rent_basis === term.rent_basis && !renewedTerms.has(other.id));
   const rates = state.rates.filter(item=>item.original_award === originalAward).sort((a,b)=>a.effective_date.localeCompare(b.effective_date));
   return <div>
@@ -92,7 +93,7 @@ export function EstatePage({ context, revision, setModal, onOpenBills, onBack, u
             .map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>
             {pagination.pageRows.map(row => <tr key={row.id} className="row-hover">
               <td>{row.register_label || row.tenant_name}</td><td>{row.award_reference}</td>
-              <td>{formatDate(row.start_date)} — {formatDate(row.effective_end || row.end_date)}</td>
+              <td>{formatDate(row.start_date)} — {formatTermEnd(row)}</td>
               <td><State value={row.status}>{termLabel[row.status]}</State>
                 <small>{row.awaiting_regularisation ? 'Temporary extension · pending approval' : row.extension_number ? `Extension ${row.extension_number}` : 'Original award'}</small></td>
               <td>{formatCurrency(row.total_due)}</td>
@@ -117,12 +118,17 @@ export function EstatePage({ context, revision, setModal, onOpenBills, onBack, u
               {selectedTerm.awaiting_regularisation ?
                 user?.record_corrections_enabled !== false && <button className="btn-primary"
                   onClick={() => setModal({ type: 'regulariseExtension', data: selectedTerm })}>Regularise extension</button> :
-                <button className="btn-primary" disabled={selectedTerm.extension_number >= 2 || state.terms.some(term => term.renewal_of === selectedTerm.id)}
+                <button className="btn-primary" disabled={!(selectedTerm.effective_end || selectedTerm.end_date) || selectedTerm.extension_number >= 2 || state.terms.some(term => term.renewal_of === selectedTerm.id)}
                   onClick={() => setModal({ type: 'estateTerm', renewalOf: selectedTerm })}>Record renewal</button>}</div></div>
           <dl className="estate-facts">
             {selectedTerm.premises_label && <div><dt>Premises</dt><dd>{selectedTerm.premises_label}</dd></div>}
             <div><dt>Allottee</dt><dd>{selectedTerm.tenant_name}</dd></div><div><dt>Source notice</dt><dd>{selectedTerm.source_notice || '—'}</dd></div>
-            <div><dt>Contract dates</dt><dd>{formatDate(selectedTerm.start_date)} — {formatDate(selectedTerm.end_date)}</dd></div>
+            {selectedTerm.agreement_basis === 'mou' && <div><dt>MoU or go-ahead</dt>
+              <dd>{selectedTerm.award_reference} · {formatDate(selectedTerm.letter_issued_on)}</dd></div>}
+            <div><dt>Contract dates</dt><dd>{formatDate(selectedTerm.start_date)} — {formatTermEnd(selectedTerm)}</dd></div>
+            {selectedTerm.end_basis !== 'fixed' && selectedTerm.termination_reference && <div>
+              <dt>{selectedTerm.end_basis === 'work_completion' ? 'Work completion' : 'Closure'} reference</dt>
+              <dd>{selectedTerm.termination_reference}</dd></div>}
             {selectedTerm.temporary_until && <div><dt>Temporary extension</dt><dd>
               Authorised through {formatDate(selectedTerm.temporary_until)}<br />
               {selectedTerm.awaiting_regularisation ? 'Pending meeting approval' : `Regularised on ${formatDate(selectedTerm.regularised_on)}`}

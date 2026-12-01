@@ -34,3 +34,5 @@ Compliance requirements and recorded evidence travel with the estate records. Ol
 Before changes, BillTrack saves a private backup for the imported package in `backups/admin-imports/`. Download it from the import page after a successful import. Apply an earlier settings package to recover its values, or replace a reviewed estate or complete backup to restore its records. A users, premises or template package can add records, so restoring an earlier package does not remove later additions. Review those additions in Admin when correcting an import.
 
 Version 1 and 2 full business files remain supported. Selective packages use version 3. JSON imports are limited to 25 MB, including the embedded logo, which must meet the existing image and 2 MB limits. Imports validate data before committing changes. Store exports privately and refresh the app after completing an import.
+
+Allotment exports include the authority type, how the term ends, any recorded closure or completion evidence, and the security applicability decision. When an older export lacks these fields, BillTrack uses the existing order and fixed-end defaults and preserves older deposit records.

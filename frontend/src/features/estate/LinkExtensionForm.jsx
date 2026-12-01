@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import API from '../../api';
-import { formatCurrency, formatDate } from '../../shared/format';
+import { formatCurrency, formatDate, formatTermEnd } from '../../shared/format';
 import { Field, FormActions } from './EstateForms';
 
-const termLabel = term => `${term.award_reference} · ${formatDate(term.start_date)} – ${formatDate(term.effective_end || term.end_date)}`;
+const termLabel = term => `${term.award_reference} · ${formatDate(term.start_date)} – ${formatTermEnd(term)}`;
 
 export function LinkExtensionForm({ term, candidates, onSave, onClose }) {
   const [form, setForm] = useState({ previous_id: '', approval: term.approval_reference || '',

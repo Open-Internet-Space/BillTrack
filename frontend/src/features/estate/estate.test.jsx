@@ -517,3 +517,43 @@ test('a pending temporary extension can record meeting approval from term detail
       performance_reference: 'Review reference', end_date: '2026-06-30', change_reason: 'Meeting confirmed extension' });
   } finally { close(); }
 });
+
+test('a MoU allotment can record its own authority and no security deposit', async () => {
+  const { container, close } = await signedInApp((url, options) => {
+    if (url.endsWith('/allotments/') && options?.method === 'POST') return reply({ id: 12 });
+    return fixture(url);
+  });
+  try {
+    await act(async () => button(container, 'Allotments').click());
+    await act(async () => button(container, 'View term history').click());
+    await act(async () => button(container, 'Record term').click());
+    const dialog = container.querySelector('dialog');
+    await act(async () => choose(dialog.querySelector('#term-agreement-basis'), 'mou'));
+    expect(dialog.textContent).not.toContain('Tender finalisation');
+    expect(dialog.textContent).toContain('MoU or go-ahead reference');
+    const checkbox = [...dialog.querySelectorAll('label')].find(label => label.textContent.includes('Security deposit not applicable'));
+    await act(async () => checkbox.querySelector('input').click());
+    expect(dialog.querySelector('#term-mrv-reference')).toBeNull();
+    expect(dialog.querySelector('#term-security_exemption_reference').required).toBe(true);
+  } finally { close(); }
+});
+
+test('work completion terms omit the fixed date and expose documented closure fields', async () => {
+  const { container, close } = await signedInApp(fixture);
+  try {
+    await act(async () => button(container, 'Allotments').click());
+    await act(async () => button(container, 'View term history').click());
+    await act(async () => button(container, 'Record term').click());
+    const dialog = container.querySelector('dialog');
+    const basis = dialog.querySelector('#term-end-basis');
+    expect(basis.value).toBe('fixed');
+    expect(dialog.querySelector('#term-end_date').required).toBe(true);
+    await act(async () => choose(basis, 'work_completion'));
+    expect(dialog.querySelector('#term-end_date')).toBeNull();
+    expect(dialog.textContent).toContain('Actual work completion date');
+    await act(async () => fillInput(dialog.querySelector('#term-termination_date'), '2026-11-30'));
+    expect(dialog.querySelector('#term-termination_reference').required).toBe(true);
+    await act(async () => choose(basis, 'open'));
+    expect(dialog.textContent).toContain('Effective closure date');
+  } finally { close(); }
+});

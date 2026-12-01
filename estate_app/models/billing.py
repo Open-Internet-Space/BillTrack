@@ -159,7 +159,7 @@ class Bill(models.Model):
                 raise ValidationError({'allotment': 'The selected term must belong to this allottee.'})
             first = datetime.date(self.year, self.month, 1)
             last = first.replace(day=calendar.monthrange(self.year, self.month)[1])
-            if term.start_date > last or term.effective_end < first:
+            if not term.covers_period(first, last):
                 raise ValidationError({'month': 'This billing month falls outside the selected allotment term.'})
 
     def notice_rule(self, name):

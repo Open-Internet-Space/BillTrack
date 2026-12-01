@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { allotteeLabel, formatCurrency, formatDate } from '../../shared/format';
+import { allotteeLabel, formatCurrency, formatDate, formatTermEnd } from '../../shared/format';
 import API from '../../api';
 import { calculateFullMonthRent } from '../bills/RentEntryFields';
 import { ModalOverlay } from '../../shared/ModalOverlay';
@@ -101,11 +101,11 @@ function renewalDates(term) {
   return { start_date, end_date: yearlyEnd(start_date) };
 }
 
-function dateExceptions({ letter_issued_on, start_date, end_date, renewal_of }) {
-  if (!letter_issued_on || !start_date || !end_date) return [];
+function dateExceptions({ letter_issued_on, start_date, end_date, renewal_of }, mouEvidence) {
+  if (!letter_issued_on || !start_date) return [];
   const messages = [];
   if (start_date < letter_issued_on) messages.push('The term starts before the allotment letter was issued.');
-  if (end_date > yearlyEnd(renewal_of ? start_date : letter_issued_on)) {
+  if (!mouEvidence && end_date && end_date > yearlyEnd(renewal_of ? start_date : letter_issued_on)) {
     messages.push(renewal_of ? 'The renewal exceeds one year from its start date.' : 'The term extends beyond one year from the letter date.');
   }
   return messages;
@@ -195,11 +195,13 @@ const additionalFields = [
 export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], premisesEnabled, additionalDetails, estateRules, onSave, onClose, onEdit, register, contractEnabled = true }) {
   const availableTenants = tenants.filter(t => t.active || t.id === term?.tenant || t.id === renewalOf?.tenant);
   const [form, setForm] = useState(() => ({ ...initialValues({ tenant: tenant ?? (availableTenants.length === 1 ? availableTenants[0].id : ''), source_notice: '', award_reference: '',
-    letter_issued_on: '', start_date: '', end_date: '', rent_basis: 'area', actual_area: '', measurement_reference: '', approved_rate_reference: '',
+    letter_issued_on: '', agreement_basis: 'order', security_not_applicable: false, security_exemption_reference: '',
+    start_date: '', end_date: '', end_basis: 'fixed', rent_basis: 'area', actual_area: '', measurement_reference: '', approved_rate_reference: '',
     exception_reference: '', exception_reason: '', notes: '', termination_date: '', termination_reference: '', renewal_of: null,
     ...documentDefaults, performance_reference: '', approval_reference: '', carry_forward_deposit: false, possession_date: '', possession_reference: '',
     handover_date: '', handover_reference: '', vacation_deadline: '', vacation_reference: '', change_reason: '' }, term || renewalOf || draft?.fields),
     ...(renewalOf ? { ...documentDefaults, ...renewalDates(renewalOf), renewal_of: renewalOf.id, award_reference: '', letter_issued_on: '',
+      security_not_applicable: false, security_exemption_reference: '', end_basis: 'fixed',
       performance_reference: '', approval_reference: '', carry_forward_deposit: false, possession_date: '', possession_reference: '',
       handover_date: '', handover_reference: '', termination_date: '', termination_reference: '',
       vacation_deadline: '', vacation_reference: '', exception_reference: '', exception_reason: '' } : {}) }));
@@ -217,10 +219,16 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
   const offerDeadline = addCalendarDays(form.offer_communicated_on || form.offer_issued_on, rules.offer_deposit_days ?? 7);
   const firstBilling = billingStart(form, rules);
   const savedRate = (term || renewalOf)?.accepted_rate;
+  const mou = form.agreement_basis === 'mou';
+  const noticeGoverned = (term || renewalOf)?.notice_governed ||
+    /^(?:NITJSR\/PDD\/)?36[89]\/2025$/.test(form.source_notice);
+  const mouEvidence = mou && !noticeGoverned;
+  const fixedEnd = temporary || form.end_basis === 'fixed';
+  const workCompletion = form.end_basis === 'work_completion';
   const flat = form.rent_basis === 'flat' && !unavailable.includes('rent_basis');
   const showArea = !flat && !unavailable.includes('rent_basis');
   const shownEssential = [...essentialFields, ...(showArea ? areaFields : [])]
-    .filter(key => additionalDetails || !additionalFields.includes(key));
+    .filter(key => (fixedEnd || key !== 'end_date') && (additionalDetails || !additionalFields.includes(key)));
   const missing = unavailable.filter(key => shownEssential.includes(key));
   const calculated = showArea && !missing.some(key => key === 'actual_area' || key === 'accepted_rate_amount') && calculateFullMonthRent(form.actual_area, amount || savedRate?.amount || '');
   const [shop, setShop] = useState(term?.shop ?? renewalOf?.shop ?? '');
@@ -259,6 +267,7 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
       return;
     }
     const payload = { ...form, actual_area: flat ? null : form.actual_area };
+    if (!fixedEnd) payload.end_date = null;
     if (flat) payload.measurement_reference = '';
     if (canDraft && missing.length) payload.unavailable = missing;
     if (saveProgress) payload.in_progress = true;
@@ -272,7 +281,7 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
       for (const key of ['tender_finalised_on', 'offer_issued_on', 'offer_communicated_on', 'retail_commenced_on']) {
         payload[key] = payload[key] || null;
       }
-      if (!term && Object.values(voucher).some(Boolean)) payload.deposit_voucher = voucher;
+      if (!term && !form.security_not_applicable && Object.values(voucher).some(Boolean)) payload.deposit_voucher = voucher;
     }
     if (unavailable.includes('rent_basis')) {
       delete payload.actual_area;
@@ -288,6 +297,7 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
     ['termination_date', 'possession_date', 'handover_date', 'vacation_deadline'].forEach(key => { payload[key] = payload[key] || null; });
     if (!additionalDetails) {
       for (const key of additionalFields) {
+        if (!fixedEnd && ['termination_date', 'termination_reference'].includes(key)) continue;
         if (!draft?.fields || !(key in draft.fields)) delete payload[key];
       }
     }
@@ -295,7 +305,7 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
       submit(payload);
       return;
     }
-    const messages = missing.length ? [] : dateExceptions(form);
+    const messages = missing.length ? [] : dateExceptions(payload, mouEvidence);
     if (messages.length) {
       const dates = exceptionDates(form);
       if (dates === confirmedDates && form.exception_reference.trim() && form.exception_reason.trim()) {
@@ -323,7 +333,7 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
     {renewalOf && <label className="estate-checkbox"><input type="checkbox" checked={temporary} onChange={event => {
       const checked = event.target.checked;
       setTemporary(checked);
-      set('end_date')(checked ? '' : renewalDates(renewalOf).end_date);
+      setForm(previous => ({ ...previous, end_basis: 'fixed', end_date: checked ? '' : renewalDates(renewalOf).end_date }));
     }} /> Temporary extension pending meeting approval</label>}
     {temporary && <p className="payment-guidance">Record the temporary order and last authorised day. Bills can be raised for this period. Record the meeting decision later from term history.</p>}
     {renewalOf?.renewal_fee_settled === false && !temporary &&
@@ -340,9 +350,15 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
         </select>
         {premises.error && <span role="alert">{premises.error}</span>}
       </label>}
+      <label htmlFor="term-agreement-basis">Allotment basis
+        <select id="term-agreement-basis" className="inp" value={form.agreement_basis}
+          onChange={event => set('agreement_basis')(event.target.value)}>
+          <option value="order">Allotment or extension order</option><option value="mou">MoU or go-ahead</option>
+        </select>
+      </label>
       {additionalDetails && input('source_notice', 'Source notice (optional)')}
       {!form.renewal_of && <>
-        <details className="estate-form-section estate-wide"><summary>1. Tender finalisation</summary>
+        {!mou && <><details className="estate-form-section estate-wide"><summary>1. Tender finalisation</summary>
           <div className="estate-form-grid">
             {input('tender_reference', 'Tender reference')}
             {input('tender_finalised_on', 'Tender finalisation date', { type: 'date' })}
@@ -359,10 +375,18 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
             {input('offer_reference', 'Offer of allotment reference')}
             {input('offer_issued_on', 'Offer letter date', { type: 'date' })}
             {input('offer_communicated_on', 'Communication date (if different)', { type: 'date' })}
-            {offerDeadline && <p className="form-feedback">Security deposit due {formatDate(offerDeadline.toISOString().slice(0, 10))}</p>}
+            {offerDeadline && !form.security_not_applicable && <p className="form-feedback">Security deposit due {formatDate(offerDeadline.toISOString().slice(0, 10))}</p>}
           </div>
-        </details>
-        <details className="estate-form-section estate-wide"><summary>3. Security deposit receipt</summary>
+        </details></>}
+        <div className="estate-wide">
+          <label className="estate-checkbox"><input type="checkbox" checked={form.security_not_applicable}
+            onChange={event => {
+              const enabled = event.target.checked;
+              setForm(previous => ({ ...previous, security_not_applicable: enabled, security_exemption_reference: '' }));
+            }} /> Security deposit not applicable</label>
+          {form.security_not_applicable && input('security_exemption_reference', 'MoU clause or authority for no deposit', { required: true, maxLength: 250 })}
+        </div>
+        {!form.security_not_applicable && <details className="estate-form-section estate-wide"><summary>{mou ? 'Security deposit receipt' : '3. Security deposit receipt'}</summary>
           {term ? <p>View or record the voucher under Security deposit in the term history.</p> :
             <div className="estate-form-grid">
               <Field id="term-mrv-reference" label="Money Receipt Voucher (MRV) number" maxLength={250}
@@ -374,17 +398,35 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
               <Field id="term-mrv-amount" label="Deposit received (₹)" type="number" min="0.01" step="0.01"
                 value={voucher.amount} onChange={setVoucherField('amount')} />
             </div>}
-        </details>
-        <h3 className="estate-wide">4. Final allotment order</h3>
+        </details>}
+        {!mou && <h3 className="estate-wide">4. Final allotment order</h3>}
       </>}
       <div className="estate-form-pair">
-        {input('letter_issued_on', temporary ? 'Temporary extension order date' : form.renewal_of ? 'Extension order date' : 'Final allotment order date', { type: 'date', required: true })}
-        {input('award_reference', temporary ? 'Temporary extension order reference' : form.renewal_of ? 'Extension order reference' : 'Final allotment order reference', { required: true })}
+        {input('letter_issued_on', mou ? 'MoU or go-ahead date' : temporary ? 'Temporary extension order date' : form.renewal_of ? 'Extension order date' : 'Final allotment order date', { type: 'date', required: true })}
+        {input('award_reference', mou ? 'MoU or go-ahead reference' : temporary ? 'Temporary extension order reference' : form.renewal_of ? 'Extension order reference' : 'Final allotment order reference', { required: true })}
       </div>
+      <label htmlFor="term-end-basis">How the term ends
+        <select id="term-end-basis" className="inp" value={form.end_basis} disabled={temporary}
+          onChange={event => {
+            const endBasis = event.target.value;
+            setForm(previous => ({ ...previous, end_basis: endBasis, end_date: '' }));
+            if (endBasis !== 'fixed') setUnavailable(previous => previous.filter(key => key !== 'end_date'));
+          }}>
+          <option value="fixed">Fixed end date</option>
+          {!noticeGoverned && <option value="open">No fixed end date</option>}
+          {!noticeGoverned && <option value="work_completion">Until work completion</option>}
+        </select>
+      </label>
       <div className="estate-form-pair">
         {input('start_date', 'Term start date', { type: 'date', required: true })}
-        {input('end_date', 'Term end date (inclusive)', { type: 'date', required: true, min: form.start_date || undefined })}
+        {fixedEnd && input('end_date', 'Term end date (inclusive)', { type: 'date', required: true, min: form.start_date || undefined })}
       </div>
+      {!fixedEnd && <div className="estate-form-pair">
+        {input('termination_date', workCompletion ? 'Actual work completion date (if completed)' : 'Effective closure date (if closed)',
+          { type: 'date', min: form.start_date || undefined })}
+        {input('termination_reference', workCompletion ? 'Work completion reference' : 'Closure authority reference',
+          { required: Boolean(form.termination_date), maxLength: 250 })}
+      </div>}
       {!form.renewal_of && <div className="estate-form-pair">
         <label htmlFor="term-construction-basis">Shop constructed by
           <select id="term-construction-basis" className="inp" value={form.construction_basis}
@@ -423,8 +465,9 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
         {input('approved_rate_reference', 'Accepted charge approval reference')}
       </div>}
       {calculated && <p className="form-feedback estate-wide">Full-month charge {formatCurrency(calculated)}</p>}
-      {form.renewal_of && !temporary && input('performance_reference', 'Satisfactory performance reference', { required: true })}
-      {form.renewal_of && !temporary && input('approval_reference', 'Renewal approval reference', { required: true })}
+      {form.renewal_of && !temporary && (!mouEvidence || term?.regularised_on) &&
+        input('performance_reference', 'Satisfactory performance reference', { required: !mouEvidence })}
+      {form.renewal_of && !temporary && (!mouEvidence || term?.regularised_on) && input('approval_reference', 'Renewal approval reference', { required: true })}
       {form.renewal_of && <div className="estate-wide">
         <label className="estate-checkbox"><input type="checkbox" checked={form.carry_forward_deposit}
           onChange={event => set('carry_forward_deposit')(event.target.checked)} /> Carry forward existing security deposit</label>
@@ -436,10 +479,10 @@ export function AllotmentForm({ term, draft, renewalOf, tenant, tenants = [], pr
         {input('possession_date', 'Possession date', { type: 'date' })}
         {input('possession_reference', 'Possession reference', { required: Boolean(form.possession_date) })}
       </div>
-      <div className="estate-form-pair">
+      {fixedEnd && <div className="estate-form-pair">
         {input('termination_date', 'Effective termination date', { type: 'date' })}
         {input('termination_reference', 'Termination order reference', { required: Boolean(form.termination_date) })}
-      </div>
+      </div>}
       <div className="estate-form-pair">
         {input('handover_date', 'Actual handover date', { type: 'date' })}
         {input('handover_reference', 'Handover evidence reference', { required: Boolean(form.handover_date) })}
@@ -488,7 +531,8 @@ export function RegulariseExtensionForm({ term, onClose, onSave }) {
     <div className="estate-form-grid">
       <Field id="regularise-date" label="Meeting approval date" type="date" value={form.regularised_on} onChange={set('regularised_on')} required />
       <Field id="regularise-approval" label="Meeting approval reference" value={form.approval_reference} onChange={set('approval_reference')} required maxLength={250} />
-      <Field id="regularise-performance" label="Satisfactory performance reference" value={form.performance_reference} onChange={set('performance_reference')} required maxLength={250} />
+      {(term.agreement_basis !== 'mou' || term.notice_governed) && <Field id="regularise-performance" label="Satisfactory performance reference"
+        value={form.performance_reference} onChange={set('performance_reference')} required maxLength={250} />}
       <Field id="regularise-end" label="Approved term end date" type="date" value={form.end_date} onChange={set('end_date')} required min={term.temporary_until} />
     </div>
     <Field id="regularise-reason" label="Justification for regularisation" value={form.change_reason} onChange={set('change_reason')} required maxLength={2000} />
@@ -516,7 +560,8 @@ export function RequirementForm({ requirement, onSave, onClose }) {
       {requirement.kind === 'other' && <Field id="requirement-title" label="Requirement title"
         value={form.condition_title} onChange={set('condition_title')} maxLength={150} />}
       {!form.applicable && <Field id="requirement-not-applicable" label="Reason if not applicable" value={form.not_applicable_reason} onChange={set('not_applicable_reason')} required />}
-      {requirement.kind === 'performance' ? <p>Review due {formatDate(requirement.action_due_date)}. This is two calendar months before term end.</p>
+      {requirement.kind === 'performance' ? <p>{requirement.action_due_date
+        ? `Review due ${formatDate(requirement.action_due_date)}.` : 'A review date will be set when an end date is recorded.'}</p>
         : <Field id="requirement-due" label="Institute submission deadline" type="date" value={form.due_date} onChange={set('due_date')} />}
       {requirement.kind === 'gst' && <label htmlFor="requirement-gst-evidence">GSTIN evidence
         <select id="requirement-gst-evidence" className="inp" value={form.gst_evidence} onChange={event => set('gst_evidence')(event.target.value)}
@@ -568,7 +613,7 @@ export function RequirementActionForm({ requirement, term, onSave, onClose }) {
         <select id="requirement-term" className="inp" value={form.allotment} onChange={e => set('allotment')(e.target.value)} required>
           <option value="">{choices.loading ? 'Loading terms…' : 'Select a term'}</option>
           {choices.rows.map(row => <option key={row.id} value={row.id}>
-            {row.register_label} · {row.award_reference} · {formatDate(row.start_date)} – {formatDate(row.end_date)}
+            {row.register_label} · {row.award_reference} · {formatDate(row.start_date)} – {formatTermEnd(row)}
           </option>)}
         </select>
       </label>}

@@ -13,7 +13,7 @@ Use this guide to check how BillTrack calculates dates and amounts. The billing 
 | Allottee-built premises | Start on the actual date the allottee opens for retail operations. Record that date before raising a bill. | Terms marked Allottee |
 | First-month rent | Charge the approved monthly rent for the eligible days, including the first billing day, divided by the actual days in the month. | Terms with a calculated first billing date |
 | Expiry alerts | Include terms ending within 90 days. | Estate attention dashboard |
-| Contract dates | The end date is inclusive. The standard term limit is one year, with up to two yearly extensions. An earlier start or longer term requires approved evidence. | Allotment and renewal |
+| Contract dates | A fixed end date is inclusive. The standard limit is one year, with up to two extensions. For an applicable MoU, use the dates stated in the agreement. A non-notice term can be open-ended or end on work completion. | Allotment and renewal |
 
 A 31 May order gives a checkpoint of 15 June and billing starts on 16 June. A 1 June order gives a checkpoint of 16 June and billing starts on 1 July. For the first example, ₹3,000 monthly rent across 15 of June’s 30 days gives ₹1,500. If the premises were closed from 14 through 19 June, only 16–19 June count against chargeable days. Net rent is ₹1,100 before GST. Recorded utilities are still payable.
 
@@ -39,6 +39,7 @@ See [Legacy bill receipt and deadlines](RECEIPT-BILLING.md) and [Print invoices 
 | --- | --- |
 | Security calculation | Propose three initial monthly rents, rounded upward to the next ₹100 increment. A superuser records the approved requirement and authority. |
 | Deposit timing | The usual sequence is offer, deposit, then final order. A reviewed pre-order deposit accepts the approved deadline on or before the order. For post-order deposits the baseline is order date plus seven days. Approved extensions retain their own evidence. |
+| Deposit not applicable | Record the exemption authority on the original award. The decision applies across its extensions and preserves existing ledger entries. |
 | Carry forward | A renewal can carry the amount already held on the original award when the allottee chooses to retain it. |
 | Vacation window | The standard deadline is one calendar month after the term ends. An approved alternative can carry its own date and reference. |
 | Refund review | Review is due three calendar months after the last term ends. Review holds, debts and required clearance before recording an actual refund or an approved exception. |
@@ -46,7 +47,7 @@ See [Legacy bill receipt and deadlines](RECEIPT-BILLING.md) and [Print invoices 
 | Other one-off charges | Record the decided amount, reviewed tax, due date and authority. No automatic late interest applies to an assessment. |
 | GSTIN evidence | Record a GST registration certificate or a documented basis for non-registration by the Institute deadline. The default is 90 calendar days after the allotment order. |
 | FSSAI evidence | Required by default. Track the licence or registration before food sales start and any Institute submission deadline. Record a reason for non-food allotments. |
-| Performance review | Due two calendar months before the effective end of the term, including renewals. |
+| Performance review | Due two calendar months before a fixed term ends. For an undated term, review becomes due on the recorded closure or completion date. |
 
 See [Extensions and security deposits](EXTENSIONS-AND-SECURITY-DEPOSITS.md) and [Allotment register and estate workflows](ESTATE-WORKFLOW.md).
 

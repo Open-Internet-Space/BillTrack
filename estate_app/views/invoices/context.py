@@ -54,7 +54,7 @@ def _invoice_carry_forward(bill, counted_ids):
         if bill.allotment_id and previous.allotment_id is None:
             first = date(previous.year, previous.month, 1)
             last = first.replace(day=calendar.monthrange(previous.year, previous.month)[1])
-            matching_awards = {root for start, end, root in coverage if start <= last and end >= first}
+            matching_awards = {root for start, end, root in coverage if start <= last and (end is None or end >= first)}
             if matching_awards != {award_id}:
                 continue
         counted_ids.add(previous.pk)
